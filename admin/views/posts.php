@@ -1,9 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * @version    1.x
- * @package    Fill It Up (Plugin)
- * @author     Kodeka - https://kodeka.io
- * @copyright  Copyright (c) 2018 - 2020 Kodeka OÜ. All rights reserved.
+ * @version    2.0.0
+ * @package    Fill It Up (for WordPress)
+ * @author     Nuevvo Webware P.C. - https://nuevvo.com
+ * @copyright  Copyright (c) 2010 - 2026 Nuevvo Webware P.C. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
@@ -14,27 +17,37 @@ if (!defined('ABSPATH')) {
 
 class FillItUpViewPosts
 {
-    public $layout = 'posts';
+    public string $layout = 'posts';
 
-    public function display()
+    /** @var array<int, WP_Post_Type> */
+    public array $postTypes = [];
+
+    public string $imageSource = 'bundled';
+
+    public function display(): void
     {
-        $native = array();
-        $native[] = get_post_type_object('post');
-        $native[] = get_post_type_object('page');
+        $native = [];
+        $postType = get_post_type_object('post');
+        $pageType = get_post_type_object('page');
+        if ($postType instanceof WP_Post_Type) {
+            $native[] = $postType;
+        }
+        if ($pageType instanceof WP_Post_Type) {
+            $native[] = $pageType;
+        }
 
-        $args = array(
+        $custom = get_post_types([
             'public' => true,
-            '_builtin' => false
-        );
-        $custom = get_post_types($args, 'objects');
+            '_builtin' => false,
+        ], 'objects');
 
-        $postTypes = array_merge($native, $custom);
+        $this->postTypes = array_merge($native, is_array($custom) ? array_values($custom) : []);
+        $this->imageSource = (string) get_option('fillitup_image_source', 'bundled');
 
-        $layout = FILLITUP_DIR.'admin/layouts/'.$this->layout.'.php';
+        $layout = FILLITUP_DIR . 'admin/layouts/' . $this->layout . '.php';
         ob_start();
         include $layout;
-        $output = ob_get_contents();
-        ob_end_clean();
+        $output = ob_get_clean();
         echo $output;
     }
 }

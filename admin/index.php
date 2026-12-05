@@ -1,9 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * @version    1.x
- * @package    Fill It Up (Plugin)
- * @author     Kodeka - https://kodeka.io
- * @copyright  Copyright (c) 2018 - 2020 Kodeka OÜ. All rights reserved.
+ * @version    2.0.0
+ * @package    Fill It Up (for WordPress)
+ * @author     Nuevvo Webware P.C. - https://nuevvo.com
+ * @copyright  Copyright (c) 2010 - 2026 Nuevvo Webware P.C. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
@@ -12,8 +15,8 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-$task = isset($_GET['task']) ? $_GET['task'] : '';
+$task = isset($_GET['task']) ? sanitize_key(wp_unslash($_GET['task'])) : '';
 
-require FILLITUP_DIR.'admin/controller.php';
+require_once FILLITUP_DIR . 'admin/controller.php';
 $controller = new FillItUpController();
 $controller->execute($task);

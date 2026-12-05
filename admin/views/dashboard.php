@@ -1,9 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * @version    1.x
- * @package    Fill It Up (Plugin)
- * @author     Kodeka - https://kodeka.io
- * @copyright  Copyright (c) 2018 - 2020 Kodeka OÜ. All rights reserved.
+ * @version    2.0.0
+ * @package    Fill It Up (for WordPress)
+ * @author     Nuevvo Webware P.C. - https://nuevvo.com
+ * @copyright  Copyright (c) 2010 - 2026 Nuevvo Webware P.C. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
@@ -14,26 +17,33 @@ if (!defined('ABSPATH')) {
 
 class FillItUpViewDashboard
 {
-    public $layout = 'dashboard';
+    public string $layout = 'dashboard';
 
-    public function display()
+    /** @var array<string, mixed> */
+    public array $info = [];
+
+    public function display(): void
     {
-        $info = array();
-        $info['php'] = phpversion();
+        $gdVersion = false;
+        $webpSupport = false;
         if (extension_loaded('gd')) {
-            $gdinfo = gd_info();
-            $info['gd'] = $gdinfo['GD Version'];
-        } else {
-            $info['gd'] = false;
+            $gdInfo = gd_info();
+            $gdVersion = $gdInfo['GD Version'] ?? true;
+            $webpSupport = !empty($gdInfo['WebP Support']);
         }
-        $info['memory'] = ini_get('memory_limit');
-        $this->info = $info;
 
-        $layout = FILLITUP_DIR.'admin/layouts/'.$this->layout.'.php';
+        $this->info = [
+            'php' => PHP_VERSION,
+            'gd' => $gdVersion,
+            'webp' => $webpSupport,
+            'memory' => (string) ini_get('memory_limit'),
+            'imageSource' => (string) get_option('fillitup_image_source', 'bundled'),
+        ];
+
+        $layout = FILLITUP_DIR . 'admin/layouts/' . $this->layout . '.php';
         ob_start();
         include $layout;
-        $output = ob_get_contents();
-        ob_end_clean();
+        $output = ob_get_clean();
         echo $output;
     }
 }

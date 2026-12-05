@@ -1,0 +1,107 @@
+[
+    {
+        "name": "Abstract",
+        "slug": "abstract",
+        "images": "sample-data/images/abstract",
+        "tags": ["Art", "Minimalism", "Geometry", "Painting", "Texture", "Color"],
+        "media": ["https://www.youtube.com/watch?v=CKVqlmZTL34", "https://www.youtube.com/watch?v=XawA7O46yJM"]
+    },
+    {
+        "name": "Business",
+        "slug": "business",
+        "images": "sample-data/images/business",
+        "tags": ["Strategy", "Marketing", "Leadership", "Finance", "Startups", "Growth", "Analytics", "Remote Work"],
+        "media": ["https://www.youtube.com/watch?v=6taNjZCzQ1I", "https://www.youtube.com/watch?v=O2Lx9fxiM44"]
+    },
+    {
+        "name": "Cars",
+        "slug": "cars",
+        "images": "sample-data/images/cars",
+        "tags": ["Electric Vehicles", "Performance", "Classic Cars", "Motorsport", "Design", "Engineering", "Hybrid"],
+        "media": ["https://www.youtube.com/watch?v=D2TxNDC815U", "https://www.youtube.com/watch?v=GdDuh4qgmbQ"]
+    },
+    {
+        "name": "Design",
+        "slug": "design",
+        "images": "sample-data/images/design",
+        "tags": ["Typography", "UI/UX", "Minimal", "Architecture", "Interior", "Brand Identity", "Systems"],
+        "media": ["https://www.youtube.com/watch?v=tWFWJGA7qrc", "https://www.youtube.com/watch?v=hzg8ZeQpWVc"]
+    },
+    {
+        "name": "Fashion",
+        "slug": "fashion",
+        "images": "sample-data/images/fashion",
+        "tags": ["Runway", "Streetwear", "Sustainable", "Editorial", "Accessories", "Tailoring"],
+        "media": ["https://www.youtube.com/watch?v=n8L2Wxs2bk0", "https://www.youtube.com/watch?v=0IdMrrrSuig"]
+    },
+    {
+        "name": "Food",
+        "slug": "food",
+        "images": "sample-data/images/food",
+        "tags": ["Culinary", "Mediterranean", "Artisan", "Plant-Based", "Baking", "Coffee"],
+        "media": ["https://www.youtube.com/watch?v=O6Z__Sfkn58", "https://www.youtube.com/watch?v=cUZmKVCbcGU"]
+    },
+    {
+        "name": "Health",
+        "slug": "health",
+        "images": "sample-data/images/health",
+        "tags": ["Fitness", "Nutrition", "Wellness", "Mindfulness", "Longevity", "Training"],
+        "media": ["https://www.youtube.com/watch?v=La14c-9TAe8", "https://www.youtube.com/watch?v=dILstcZ78nc"]
+    },
+    {
+        "name": "Movies",
+        "slug": "movies",
+        "images": "sample-data/images/movies",
+        "tags": ["Cinema", "Indie Film", "Documentary", "Sci-Fi", "Cinematography", "Screenwriting"],
+        "media": ["https://www.youtube.com/watch?v=KEq8teFdQ_o", "https://www.youtube.com/watch?v=GokKUqLcvD8"]
+    },
+    {
+        "name": "Music",
+        "slug": "music",
+        "images": "sample-data/images/music",
+        "tags": ["Electronic", "Jazz", "Indie", "Live Sessions", "Production", "Vinyl"],
+        "media": ["https://www.youtube.com/watch?v=CSvFpBOe8eY", "https://www.youtube.com/watch?v=SBjQ9tuuTJQ"]
+    },
+    {
+        "name": "People",
+        "slug": "people",
+        "images": "sample-data/images/people",
+        "tags": ["Portraits", "Culture", "Community", "Stories", "Lifestyle", "Travelers"],
+        "media": ["https://www.youtube.com/watch?v=BaIkPgFdNdQ", "https://www.youtube.com/watch?v=8Naw41NVAfk"]
+    },
+    {
+        "name": "Politics",
+        "slug": "politics",
+        "images": "sample-data/images/politics",
+        "tags": ["Policy", "Global Affairs", "Economy", "Sustainability", "Civic Tech", "Summit"],
+        "media": ["https://www.youtube.com/watch?v=QEpCrcMF5Ps", "https://www.youtube.com/watch?v=j3roG09O6T4"]
+    },
+    {
+        "name": "Sports",
+        "slug": "sports",
+        "images": "sample-data/images/sports",
+        "tags": ["Football", "Basketball", "Tennis", "Athletics", "Cycling", "Championships"],
+        "media": ["https://www.youtube.com/watch?v=bWPmZcuYJ-8", "https://www.youtube.com/watch?v=IjsIAY6FGd8"]
+    },
+    {
+        "name": "Superbikes",
+        "slug": "superbikes",
+        "images": "sample-data/images/superbikes",
+        "tags": ["Superbike", "Track Day", "MotoGP", "Aerodynamics", "Custom", "Touring"],
+        "media": ["https://www.youtube.com/watch?v=HG2Xii3dHEk", "https://www.youtube.com/watch?v=_Z190-7JRgc"]
+    },
+    {
+        "name": "Technology",
+        "slug": "technology",
+        "images": "sample-data/images/technology",
+        "tags": ["AI", "Web Platform", "Open Source", "Cloud", "Hardware", "Security", "Developer Tools"],
+        "media": ["https://www.youtube.com/watch?v=m9rksNdj9qI", "https://www.youtube.com/watch?v=saMhNUmPaJ4"]
+    },
+    {
+        "name": "Travel",
+        "slug": "travel",
+        "images": "sample-data/images/travel",
+        "tags": ["Destinations", "Adventure", "City Guides", "Photography", "Nature", "Backpacking"],
+        "media": ["https://www.youtube.com/watch?v=RcmrbNRK-jY", "https://www.youtube.com/watch?v=ChOhcHD8fBA"]
+    }
+]

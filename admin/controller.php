@@ -1,9 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * @version    1.x
- * @package    Fill It Up (Plugin)
- * @author     Kodeka - https://kodeka.io
- * @copyright  Copyright (c) 2018 - 2020 Kodeka OÜ. All rights reserved.
+ * @version    2.0.0
+ * @package    Fill It Up (for WordPress)
+ * @author     Nuevvo Webware P.C. - https://nuevvo.com
+ * @copyright  Copyright (c) 2010 - 2026 Nuevvo Webware P.C. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
@@ -14,337 +17,540 @@ if (!defined('ABSPATH')) {
 
 class FillItUpController
 {
-    public function execute($task)
+    public function execute(string $task, ?string $defaultView = null): bool
     {
-        if (!$task) {
-            $task = 'display';
-        }
-        $task = strtolower($task);
-        if (method_exists($this, $task)) {
-            return $this->$task();
-        } else {
+        $task = $task !== '' ? strtolower($task) : 'display';
+        $allowedTasks = ['display', 'definitions', 'generate'];
+
+        if (!in_array($task, $allowedTasks, true) || !method_exists($this, $task)) {
             status_header(404);
             return false;
         }
-    }
 
-    public function display()
-    {
-        $name = isset($_GET['view']) ? $_GET['view'] : 'dashboard';
-        if (file_exists(FILLITUP_DIR.'admin/views/'.$name.'.php')) {
-            require FILLITUP_DIR.'admin/views/'.$name.'.php';
-            $class = 'FillItUpView'.ucfirst($name);
-            $view = new $class();
-            $view->display();
+        if ($task === 'display') {
+            return $this->display($defaultView);
         }
+
+        return (bool) $this->$task();
     }
 
-    public function definitions()
+    public function display(?string $defaultView = null): bool
     {
-        // Get URL
-        $url = get_option('definitionsUrl');
-        if (trim($url) === '') {
-            status_header(409);
-            _e('Make sure a data definitions URL has been set in settings', 'kdk_fill_it_up');
+        $requested = isset($_GET['view']) ? sanitize_key(wp_unslash($_GET['view'])) : '';
+        $name = $requested !== '' ? $requested : ($defaultView ?? 'dashboard');
+        $allowedViews = ['dashboard', 'posts', 'settings'];
+
+        if (!in_array($name, $allowedViews, true)) {
+            $name = 'dashboard';
+        }
+
+        $viewFile = FILLITUP_DIR . 'admin/views/' . $name . '.php';
+        if (!file_exists($viewFile)) {
+            status_header(404);
             return false;
         }
 
-        // Download definitions
-        $response = wp_remote_get($url, array('timeout' => 30, 'sslverify' => false));
-        if (is_wp_error($response)) {
-            $error = 'Could not fetch definitions file: '.$url.'. Error: '.$response->get_error_message();
-            // Fallback to file_get_contents - wp_remote_get has issues with SSLv3
-            $response = array('body' => @file_get_contents($url));
-            if (!$response['body']) {
-                status_header(500);
-                _e($error);
-                return false;
-            }
-        }
+        require_once $viewFile;
+        $class = 'FillItUpView' . ucfirst($name);
+        $view = new $class();
+        $view->display();
 
-        $json = json_decode($response['body']);
-
-        // Get filesystem
-        WP_Filesystem();
-        global $wp_filesystem;
-
-        // Download and extract images
-        foreach ($json as $entry) {
-            $url = $entry->images;
-            $archive = wp_remote_get($url, array('timeout' => 30, 'sslverify' => false));
-            if (is_wp_error($archive)) {
-                $error = 'Could not fetch archive of images: '.$url.'. Error: '.$archive->get_error_message();
-                // Fallback to file_get_contents - wp_remote_get has issues with SSLv3
-                $archive = array('body' => @file_get_contents($url));
-                if (!$archive['body']) {
-                    status_header(500);
-                    _e($error);
-                    return false;
-                }
-            }
-            $uploadDirectory = wp_upload_dir();
-            $archiveFileName = basename($url);
-            $archiveFileName = wp_unique_filename($uploadDirectory['path'], $archiveFileName);
-            $zip = $uploadDirectory['path'].'/'.$archiveFileName;
-            file_put_contents($zip, $archive['body']);
-            $folder = uniqid('fillitup');
-            $target = $uploadDirectory['path'].DIRECTORY_SEPARATOR.$folder;
-            $result = wp_mkdir_p($target);
-            if (!$result) {
-                status_header(500);
-                _e('Could not create the required directories', 'kdk_fill_it_up');
-                return false;
-            }
-            $result = unzip_file($zip, $target);
-            $wp_filesystem->delete($zip);
-            if (is_wp_error($result)) {
-                status_header(500);
-                _e($result->get_error_message());
-                return false;
-            }
-            $entry->images = $uploadDirectory['subdir'].DIRECTORY_SEPARATOR.$folder;
-        }
-
-        // Pass definitions to the output
-        echo json_encode($json);
         return true;
     }
 
-    public function generate()
+    public function definitions(): bool
     {
-        check_ajax_referer();
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => __('Unauthorized.', 'kdk_fill_it_up')], 403);
+        }
 
-        // Get definitions
-        $definitions = json_decode(stripslashes($_POST['definitions']));
+        check_ajax_referer('fillitup_ajax_nonce', 'nonce');
 
-        // Check that definitions is a valid object
+        $source = (string) get_option('fillitup_image_source', 'bundled');
+        if (!in_array($source, ['bundled', 'picsum', 'custom_url'], true)) {
+            $source = 'bundled';
+        }
+
+        if ($source === 'custom_url') {
+            return $this->loadCustomDefinitions();
+        }
+
+        $localFile = FILLITUP_DIR . 'sample-data/definitions.json';
+        if (!file_exists($localFile)) {
+            wp_send_json_error(['message' => __('Bundled sample definitions file not found.', 'kdk_fill_it_up')], 500);
+        }
+
+        $raw = file_get_contents($localFile);
+        $definitions = json_decode((string) $raw);
         if (!is_array($definitions) || count($definitions) === 0) {
-            status_header(409);
-            _e('Invalid data definitions', 'kdk_fill_it_up');
-            return false;
+            wp_send_json_error(['message' => __('Invalid bundled definitions file.', 'kdk_fill_it_up')], 500);
         }
 
-        // Get type
-        $type = $_POST['type'];
-
-        // Get generator flags
-        $imagesFlag = isset($_POST['images']) && $_POST['images'];
-        $videosFlag = isset($_POST['videos']) && $_POST['videos'];
-        $galleriesFlag = isset($_POST['galleries']) && $_POST['galleries'];
-        $authorFlag = $_POST['author'];
-
-        // Check post type existance
-        if (!post_type_exists($type)) {
-            status_header(409);
-            _e('Invalid post type', 'kdk_fill_it_up');
-            return false;
-        }
-
-        // Get total
-        $total = (int)$_POST['total'];
-
-        // Get offset
-        $offset = (int)$_POST['offset'];
-
-        // Get users generate number
-        $users = (int)$_POST['users'];
-
-        // Users role
-        $role = $_POST['role'];
-
-        // If it's the first post generate the categories and users first
-        if ($offset == 1) {
-            $this->generateCategories($definitions);
-            if ($users) {
-                $this->generateUsers($users, $role);
+        foreach ($definitions as $entry) {
+            $entry->sourceMode = $source;
+            if ($source === 'picsum') {
+                $entry->images = 'picsum';
             }
         }
 
-        // Get generator
-        require_once FILLITUP_DIR.'admin/lib/autoload.php';
-        $generator = Faker\Factory::create();
+        wp_send_json_success(['definitions' => $definitions]);
+        return true;
+    }
 
-        // Init data
-        $row = array('post_type' => $type, 'post_status' => 'publish');
+    public function generate(): bool
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => __('Unauthorized.', 'kdk_fill_it_up')], 403);
+        }
+
+        check_ajax_referer('fillitup_ajax_nonce', 'nonce');
+
+        $rawDefinitions = isset($_POST['definitions']) ? wp_unslash($_POST['definitions']) : '';
+        $definitions = json_decode((string) $rawDefinitions);
+
+        if (!is_array($definitions) || count($definitions) === 0) {
+            wp_send_json_error(['message' => __('Invalid data definitions.', 'kdk_fill_it_up')], 409);
+        }
+
+        $type = isset($_POST['type']) ? sanitize_key(wp_unslash($_POST['type'])) : 'post';
+        if (!post_type_exists($type)) {
+            wp_send_json_error(['message' => __('Invalid post type.', 'kdk_fill_it_up')], 409);
+        }
+
+        $imagesFlag = !empty($_POST['images']);
+        $videosFlag = !empty($_POST['videos']);
+        $galleriesFlag = !empty($_POST['galleries']);
+        $authorFlag = isset($_POST['author']) ? sanitize_key(wp_unslash($_POST['author'])) : 'self';
+
+        $total = isset($_POST['total']) ? absint($_POST['total']) : 1;
+        $offset = isset($_POST['offset']) ? absint($_POST['offset']) : 1;
+        $users = isset($_POST['users']) ? absint($_POST['users']) : 0;
+        $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : 'editor';
+
+        if ($total < 1 || $offset < 1) {
+            wp_send_json_error(['message' => __('Invalid total or offset.', 'kdk_fill_it_up')], 409);
+        }
+
+        require_once FILLITUP_DIR . 'admin/lib/Generator.php';
+        $generator = new FillItUpGenerator();
+
+        $usersCreated = 0;
+        if ($offset === 1) {
+            if (is_object_in_taxonomy($type, 'category')) {
+                $this->generateCategories($definitions);
+            }
+            if ($users > 0) {
+                $usersCreated = $this->generateUsers($users, $role, $generator);
+            }
+        }
+
         $category = $this->getRandomCategory($definitions);
 
-        // Title
+        $row = [
+            'post_type' => $type,
+            'post_status' => 'publish',
+        ];
+
         if (post_type_supports($type, 'title')) {
-            $row['post_title'] = $generator->sentence(rand(3, 6));
+            $row['post_title'] = $generator->title();
         }
 
-        // Content
-        if (post_type_supports($type, 'editor')) {
-            $row['post_content'] = '<p>'.implode('</p><p>', $generator->paragraphs(rand(1, 4))).'</p>';
-            $row['post_content'] .= '<!--more-->';
-            $row['post_content'] .= '<p>'.implode('</p><p>', $generator->paragraphs(rand(2, 6))).'</p>';
-            if ($galleriesFlag) {
-                $row['post_content'] .= '<h3>Image Gallery</h3>'.$this->getRandomGallery($category);
-            }
-            if ($videosFlag) {
-                $row['post_content'] .= '<h3>Video</h3>'.PHP_EOL.$this->getRandomMedia($category).PHP_EOL;
-            }
-        }
-
-        // Author
-        if (post_type_supports($type, 'author') && $authorFlag == 'random') {
-            $row['post_author'] = $this->getRandomUser();
-        }
-
-        // Excerpt
         if (post_type_supports($type, 'excerpt')) {
+            $row['post_excerpt'] = $generator->sentence(14, 22);
         }
 
-        // Trackbacks
-        if (post_type_supports($type, 'trackbacks')) {
+        if (post_type_supports($type, 'editor')) {
+            $introParagraphs = $generator->paragraphs(random_int(1, 3));
+            $bodyParagraphs = $generator->paragraphs(random_int(2, 5));
+
+            $content = '<p>' . implode('</p><p>', $introParagraphs) . '</p>';
+            $content .= '<!--more-->';
+            $content .= '<p>' . implode('</p><p>', $bodyParagraphs) . '</p>';
+
+            if ($galleriesFlag) {
+                $galleryMarkup = $this->getRandomGallery($category);
+                if ($galleryMarkup !== '') {
+                    $content .= '<h3>' . esc_html__('Image Gallery', 'kdk_fill_it_up') . '</h3>' . "\n" . $galleryMarkup;
+                }
+            }
+
+            if ($videosFlag) {
+                $mediaUrl = $this->getRandomMedia($category);
+                if ($mediaUrl !== '') {
+                    $content .= '<h3>' . esc_html__('Video', 'kdk_fill_it_up') . '</h3>' . "\n" . $mediaUrl . "\n";
+                }
+            }
+
+            $row['post_content'] = $content;
         }
 
-        // Comments
-        if (post_type_supports($type, 'comments')) {
+        if (post_type_supports($type, 'author') && $authorFlag === 'random') {
+            $randomUserId = $this->getRandomUser();
+            if ($randomUserId > 0) {
+                $row['post_author'] = $randomUserId;
+            }
         }
 
-        // Revisions
-        if (post_type_supports($type, 'revisions')) {
+        $postId = wp_insert_post($row, true);
+        if (is_wp_error($postId)) {
+            wp_send_json_error(['message' => $postId->get_error_message()], 500);
         }
 
-        // Page attributes
-        if (post_type_supports($type, 'page-attributes')) {
+        if (is_object_in_taxonomy($type, 'category') && !empty($category->id)) {
+            wp_set_post_terms($postId, [(int) $category->id], 'category');
         }
 
-        // Post formats
-        if (post_type_supports($type, 'post-formats')) {
+        if (is_object_in_taxonomy($type, 'post_tag')) {
+            $tags = $this->getRandomTags($category);
+            if (!empty($tags)) {
+                wp_set_post_terms($postId, $tags, 'post_tag');
+            }
         }
 
-        // Taxonomies
-        $taxonomies = get_object_taxonomies($type, 'names');
-        $args = array('orderby' => 'name', 'order' => 'ASC', 'hide_empty' => true, 'exclude' => array(), 'exclude_tree' => array(), 'include' => array(), 'number' => '', 'fields' => 'all', 'slug' => '', 'parent' => '', 'hierarchical' => true, 'child_of' => 0, 'get' => '', 'name__like' => '', 'description__like' => '', 'pad_counts' => false, 'offset' => '', 'search' => '', 'cache_domain' => 'core');
-
-        $terms = get_terms($taxonomies, $args);
-
-        // See http://codex.wordpress.org/Function_Reference/wp_insert_post
-        $postId = wp_insert_post($row);
-
-        // Set category
-        wp_set_post_terms($postId, $category->id, 'category');
-
-        // Set tags
-        $tags = $this->getRandomTags($category);
-        wp_set_post_terms($postId, $tags, 'post_tag');
-
-        // Thumbnail
+        $hasThumbnail = false;
         if (post_type_supports($type, 'thumbnail') && $imagesFlag) {
-            $image = $this->getRandomImage($category);
-            $result = wp_remote_get($image, array('timeout' => 30, 'sslverify' => false));
-            if (is_wp_error($result)) {
-                $error = 'Could not fetch sample image: '.$image.'. Error: '.$result->get_error_message();
-                // Fallback to file_get_contents - wp_remote_get has issues with SSLv3
-                $result = array('body' => @file_get_contents($image));
-                if (!$result['body']) {
-                    status_header(500);
-                    _e($error);
-                    return false;
-                }
-            }
-            $buffer = $result['body'];
-            $basename = basename($image);
-            $uploadDirectory = wp_upload_dir();
-            $filename = wp_unique_filename($uploadDirectory['path'], $basename);
-            $target = $uploadDirectory['path'].'/'.$filename;
-            file_put_contents($target, $buffer);
-
-            $filetype = wp_check_filetype($target);
-            $title = $filename;
-            $content = '';
-            if ($exif = @wp_read_image_metadata($target)) {
-                if (trim($exif['title'])) {
-                    $title = $exif['title'];
-                }
-
-                if (trim($exif['caption'])) {
-                    $content = $exif['caption'];
-                }
-            }
-            $url = $uploadDirectory['baseurl'].'/'.$category->images.'/'.$filename;
-            $attachment = array('post_mime_type' => $filetype['type'], 'guid' => $url, 'post_parent' => $postId, 'post_title' => $title, 'post_content' => $content, );
-            $thumbnailId = wp_insert_attachment($attachment, $target, $postId);
-            if (!is_wp_error($thumbnailId)) {
-                wp_update_attachment_metadata($thumbnailId, wp_generate_attachment_metadata($thumbnailId, $target));
-                add_post_meta($postId, '_thumbnail_id', $thumbnailId);
-            }
+            $thumbnailId = $this->attachFeaturedImage($postId, $category);
+            $hasThumbnail = $thumbnailId > 0;
         }
 
-        // If it's the last post perform clean up
-        if ($offset == $total) {
-            WP_Filesystem();
-            global $wp_filesystem;
-            $uploadDirectory = wp_upload_dir();
-            foreach ($definitions as $definition) {
-                if (trim($definition->images) != '') {
-                    $wp_filesystem->delete($uploadDirectory['basedir'].$definition->images, true);
-                }
-            }
+        // Clean up temporary unzipped directories on the last item (for custom_url mode)
+        if ($offset === $total) {
+            $this->cleanupTempDirectories($definitions);
         }
 
-        $response = new stdClass;
-        $response->offset = $offset;
-        $response->definitions = $definitions;
-        echo json_encode($response);
+        wp_send_json_success([
+            'offset' => $offset,
+            'total' => $total,
+            'postId' => $postId,
+            'postTitle' => $row['post_title'] ?? ('#' . $postId),
+            'category' => $category->name ?? '',
+            'hasThumbnail' => $hasThumbnail,
+            'usersCreated' => $usersCreated,
+            'definitions' => $definitions,
+        ]);
+
+        return true;
     }
 
-    private function generateUsers($count, $role)
+    private function loadCustomDefinitions(): bool
     {
-        require_once FILLITUP_DIR.'admin/lib/autoload.php';
-        $generator = Faker\Factory::create();
-        for ($i = 0; $i < $count; $i++) {
-            $user_id = wp_create_user($generator->userName, $generator->password, $generator->email);
-            if ($user_id) {
-                $name = $generator->name;
-                wp_update_user(array('ID' => $user_id, 'nickname' => $name, 'display_name' => $name));
-                $user = new WP_User($user_id);
-                $user->set_role($role);
-            }
+        $url = trim((string) get_option('definitionsUrl', ''));
+        if ($url === '') {
+            wp_send_json_error([
+                'message' => __('Make sure a data definitions URL has been set in Settings.', 'kdk_fill_it_up'),
+            ], 409);
         }
+
+        $response = wp_remote_get($url, ['timeout' => 30]);
+        if (is_wp_error($response)) {
+            wp_send_json_error([
+                'message' => sprintf(
+                    /* translators: 1: URL, 2: error message */
+                    __('Could not fetch definitions file (%1$s): %2$s', 'kdk_fill_it_up'),
+                    $url,
+                    $response->get_error_message()
+                ),
+            ], 500);
+        }
+
+        $json = json_decode(wp_remote_retrieve_body($response));
+        if (!is_array($json) || count($json) === 0) {
+            wp_send_json_error(['message' => __('Invalid JSON in remote definitions file.', 'kdk_fill_it_up')], 409);
+        }
+
+        WP_Filesystem();
+        global $wp_filesystem;
+
+        $uploadDirectory = wp_upload_dir();
+
+        foreach ($json as $entry) {
+            $entry->sourceMode = 'custom_url';
+            if (empty($entry->images) || !is_string($entry->images)) {
+                continue;
+            }
+
+            $archiveUrl = $entry->images;
+            $archive = wp_remote_get($archiveUrl, ['timeout' => 30]);
+            if (is_wp_error($archive)) {
+                wp_send_json_error([
+                    'message' => sprintf(
+                        __('Could not fetch archive of images (%1$s): %2$s', 'kdk_fill_it_up'),
+                        $archiveUrl,
+                        $archive->get_error_message()
+                    ),
+                ], 500);
+            }
+
+            $archiveFileName = wp_unique_filename($uploadDirectory['path'], basename($archiveUrl));
+            $zipPath = $uploadDirectory['path'] . '/' . $archiveFileName;
+            file_put_contents($zipPath, wp_remote_retrieve_body($archive));
+
+            $folder = uniqid('fillitup_', true);
+            $target = $uploadDirectory['path'] . DIRECTORY_SEPARATOR . $folder;
+            if (!wp_mkdir_p($target)) {
+                $wp_filesystem->delete($zipPath);
+                wp_send_json_error(['message' => __('Could not create the required upload directories.', 'kdk_fill_it_up')], 500);
+            }
+
+            $result = unzip_file($zipPath, $target);
+            $wp_filesystem->delete($zipPath);
+            if (is_wp_error($result)) {
+                wp_send_json_error(['message' => $result->get_error_message()], 500);
+            }
+
+            $entry->images = $uploadDirectory['subdir'] . DIRECTORY_SEPARATOR . $folder;
+            $entry->isTempDir = true;
+        }
+
+        wp_send_json_success(['definitions' => $json]);
+        return true;
     }
 
-    private function getRandomUser()
+    private function attachFeaturedImage(int $postId, object $category): int
+    {
+        $sourceMode = $category->sourceMode ?? 'bundled';
+        $uploadDirectory = wp_upload_dir();
+        $target = '';
+        $filename = '';
+
+        if ($sourceMode === 'picsum') {
+            $seed = 'fillitup-' . ($category->slug ?? 'post') . '-' . $postId . '-' . random_int(1, 9999);
+            $url = 'https://picsum.photos/seed/' . rawurlencode($seed) . '/1920/1280.webp';
+            $response = wp_remote_get($url, ['timeout' => 25]);
+            if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+                return 0;
+            }
+            $buffer = wp_remote_retrieve_body($response);
+            if ($buffer === '') {
+                return 0;
+            }
+            $filename = wp_unique_filename($uploadDirectory['path'], sanitize_file_name($seed . '.webp'));
+            $target = $uploadDirectory['path'] . '/' . $filename;
+            file_put_contents($target, $buffer);
+        } elseif ($sourceMode === 'bundled') {
+            $relDir = isset($category->images) ? ltrim((string) $category->images, '/') : '';
+            $absDir = FILLITUP_DIR . $relDir;
+            $images = glob($absDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
+            if (empty($images)) {
+                return 0;
+            }
+            $picked = $images[array_rand($images)];
+            $filename = wp_unique_filename($uploadDirectory['path'], basename($picked));
+            $target = $uploadDirectory['path'] . '/' . $filename;
+            if (!copy($picked, $target)) {
+                return 0;
+            }
+        } else {
+            // custom_url mode (extracted temp folder inside wp_upload_dir)
+            $relFolder = isset($category->images) ? (string) $category->images : '';
+            $images = glob($uploadDirectory['basedir'] . $relFolder . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
+            if (empty($images)) {
+                return 0;
+            }
+            $picked = $images[array_rand($images)];
+            $filename = wp_unique_filename($uploadDirectory['path'], basename($picked));
+            $target = $uploadDirectory['path'] . '/' . $filename;
+            if (!copy($picked, $target)) {
+                return 0;
+            }
+        }
+
+        if ($target === '' || !file_exists($target)) {
+            return 0;
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/image.php';
+
+        $filetype = wp_check_filetype($target);
+        $title = preg_replace('/\.[^.]+$/', '', $filename);
+        $content = '';
+
+        $exif = @wp_read_image_metadata($target);
+        if (is_array($exif)) {
+            if (!empty($exif['title']) && trim((string) $exif['title']) !== '') {
+                $title = (string) $exif['title'];
+            }
+            if (!empty($exif['caption']) && trim((string) $exif['caption']) !== '') {
+                $content = (string) $exif['caption'];
+            }
+        }
+
+        $attachment = [
+            'post_mime_type' => $filetype['type'] ?: 'image/webp',
+            'guid' => $uploadDirectory['url'] . '/' . $filename,
+            'post_parent' => $postId,
+            'post_title' => $title,
+            'post_content' => $content,
+            'post_status' => 'inherit',
+        ];
+
+        $thumbnailId = wp_insert_attachment($attachment, $target, $postId);
+        if (is_wp_error($thumbnailId) || !$thumbnailId) {
+            return 0;
+        }
+
+        $metadata = wp_generate_attachment_metadata($thumbnailId, $target);
+        if (is_array($metadata)) {
+            wp_update_attachment_metadata($thumbnailId, $metadata);
+        }
+
+        set_post_thumbnail($postId, $thumbnailId);
+
+        return (int) $thumbnailId;
+    }
+
+    private function generateUsers(int $count, string $role, FillItUpGenerator $generator): int
+    {
+        if (!get_role($role)) {
+            $role = 'subscriber';
+        }
+
+        $created = 0;
+        $uploadDirectory = wp_upload_dir();
+
+        for ($i = 0; $i < $count; $i++) {
+            $person = $generator->person();
+            $userId = wp_create_user($person['username'], $person['password'], $person['email']);
+            if (is_wp_error($userId) || !$userId) {
+                continue;
+            }
+
+            wp_update_user([
+                'ID' => $userId,
+                'first_name' => $person['first_name'],
+                'last_name' => $person['last_name'],
+                'nickname' => $person['full_name'],
+                'display_name' => $person['full_name'],
+            ]);
+
+            $user = new WP_User($userId);
+            $user->set_role($role);
+
+            // Fetch AI-generated portrait from this-person-does-not-exist.com
+            $avatar = $generator->fetchAvatar();
+            if ($avatar !== null) {
+                $filename = wp_unique_filename($uploadDirectory['path'], $avatar['filename']);
+                $target = $uploadDirectory['path'] . '/' . $filename;
+                if (file_put_contents($target, $avatar['body']) !== false) {
+                    require_once ABSPATH . 'wp-admin/includes/image.php';
+                    $attachment = [
+                        'post_mime_type' => $avatar['mime_type'],
+                        'guid' => $uploadDirectory['url'] . '/' . $filename,
+                        'post_title' => $person['full_name'],
+                        'post_status' => 'inherit',
+                    ];
+                    $attachId = wp_insert_attachment($attachment, $target);
+                    if (!is_wp_error($attachId) && $attachId) {
+                        $meta = wp_generate_attachment_metadata($attachId, $target);
+                        if (is_array($meta)) {
+                            wp_update_attachment_metadata($attachId, $meta);
+                        }
+                        update_user_meta($userId, '_fillitup_avatar_id', (int) $attachId);
+                        update_user_meta($userId, '_fillitup_avatar_url', $uploadDirectory['url'] . '/' . $filename);
+                    }
+                }
+            }
+
+            $created++;
+        }
+
+        return $created;
+    }
+
+    private function getRandomUser(): int
     {
         global $wpdb;
-        $rows = $wpdb->get_results('SELECT ID FROM '.$wpdb->users.' ORDER BY RAND() LIMIT 1');
-        return $rows[0]->ID;
+        $id = $wpdb->get_var("SELECT ID FROM {$wpdb->users} ORDER BY RAND() LIMIT 1");
+        return $id ? (int) $id : 0;
     }
 
-    private function generateCategories(&$definitions)
+    /**
+     * @param array<int, object> $definitions
+     */
+    private function generateCategories(array &$definitions): void
     {
         foreach ($definitions as $category) {
-            $category->id = wp_create_category($category->name);
+            if (!empty($category->name)) {
+                $category->id = wp_create_category((string) $category->name);
+            }
         }
     }
 
-    private function getRandomCategory($definitions)
+    /**
+     * @param array<int, object> $definitions
+     */
+    private function getRandomCategory(array $definitions): object
     {
         $key = array_rand($definitions);
         return $definitions[$key];
     }
 
-    private function getRandomTags($category)
+    /**
+     * @return array<int, string>
+     */
+    private function getRandomTags(object $category): array
     {
-        return array_rand(array_flip($category->tags), 3);
+        if (empty($category->tags) || !is_array($category->tags)) {
+            return [];
+        }
+
+        $count = min(3, count($category->tags));
+        $picked = array_rand(array_flip($category->tags), $count);
+
+        return is_array($picked) ? $picked : [$picked];
     }
 
-    private function getRandomMedia($category)
+    private function getRandomMedia(object $category): string
     {
-        return $category->media[array_rand($category->media)];
+        if (empty($category->media) || !is_array($category->media)) {
+            return '';
+        }
+
+        return (string) $category->media[array_rand($category->media)];
     }
 
-    private function getRandomGallery($category)
+    private function getRandomGallery(object $category): string
     {
-        return $category->galleries[array_rand($category->galleries)];
+        if (!empty($category->galleries) && is_array($category->galleries)) {
+            return (string) $category->galleries[array_rand($category->galleries)];
+        }
+
+        // Generate a native WordPress gallery block from bundled category images
+        if (($category->sourceMode ?? '') === 'bundled' && !empty($category->images)) {
+            $relDir = ltrim((string) $category->images, '/');
+            $images = glob(FILLITUP_DIR . $relDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG}', GLOB_BRACE);
+            if (!empty($images)) {
+                shuffle($images);
+                $selected = array_slice($images, 0, min(3, count($images)));
+                $items = '';
+                foreach ($selected as $imgPath) {
+                    $imgUrl = esc_url(FILLITUP_URL . $relDir . '/' . basename($imgPath));
+                    $items .= '<figure class="wp-block-image size-large"><img src="' . $imgUrl . '" alt="' . esc_attr($category->name ?? 'Gallery image') . '" /></figure>';
+                }
+
+                return '<!-- wp:gallery {"linkTo":"none"} --><figure class="wp-block-gallery has-nested-images columns-default is-cropped">' . $items . '</figure><!-- /wp:gallery -->';
+            }
+        }
+
+        return '';
     }
 
-    private function getRandomImage($category)
+    /**
+     * @param array<int, object> $definitions
+     */
+    private function cleanupTempDirectories(array $definitions): void
     {
+        WP_Filesystem();
+        global $wp_filesystem;
+
         $uploadDirectory = wp_upload_dir();
-        $images = glob($uploadDirectory['basedir'].$category->images.'/*.{jpg,jpeg,JPG,JPEG}', GLOB_BRACE);
-        return $uploadDirectory['baseurl'].$category->images.'/'.basename($images[array_rand($images)]);
+        foreach ($definitions as $definition) {
+            if (!empty($definition->isTempDir) && !empty($definition->images)) {
+                $target = $uploadDirectory['basedir'] . $definition->images;
+                if (is_dir($target)) {
+                    $wp_filesystem->delete($target, true);
+                }
+            }
+        }
     }
 }

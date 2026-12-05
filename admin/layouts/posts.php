@@ -1,9 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * @version    1.x
- * @package    Fill It Up (Plugin)
- * @author     Kodeka - https://kodeka.io
- * @copyright  Copyright (c) 2018 - 2020 Kodeka OÜ. All rights reserved.
+ * @version    2.0.0
+ * @package    Fill It Up (for WordPress)
+ * @author     Nuevvo Webware P.C. - https://nuevvo.com
+ * @copyright  Copyright (c) 2010 - 2026 Nuevvo Webware P.C. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
@@ -13,80 +16,178 @@ if (!defined('ABSPATH')) {
 }
 
 ?>
+<div class="wrap fillitup-wrap">
+    <div class="fillitup-shell">
+        <header class="fillitup-header">
+            <div class="fillitup-brand">
+                <img class="fillitup-logo" src="<?php echo esc_url(FILLITUP_URL . 'admin/assets/images/fillitup.svg'); ?>" alt="Fill It Up" width="28" height="24" />
+                <div>
+                    <div class="fillitup-title-row">
+                        <h1><?php esc_html_e('Fill It Up', 'kdk_fill_it_up'); ?></h1>
+                        <span class="fillitup-badge fillitup-badge-neutral">v<?php echo esc_html(FILLITUP_VERSION); ?></span>
+                    </div>
+                    <p class="fillitup-subtitle"><?php esc_html_e('Mass generate dummy content and users in WordPress', 'kdk_fill_it_up'); ?></p>
+                </div>
+            </div>
+            <nav class="fillitup-nav" aria-label="<?php esc_attr_e('Plugin navigation', 'kdk_fill_it_up'); ?>">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup')); ?>" class="fillitup-nav-link"><?php esc_html_e('Dashboard', 'kdk_fill_it_up'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup-generator')); ?>" class="fillitup-nav-link is-active"><?php esc_html_e('Generator', 'kdk_fill_it_up'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup-settings')); ?>" class="fillitup-nav-link"><?php esc_html_e('Settings', 'kdk_fill_it_up'); ?></a>
+            </nav>
+        </header>
 
-<div class="wrap">
-    <h2 class="plugin-title">Fill It Up</h2>
-    <div id="fillitup-form-container">
-        <p><?php _e('Mass generate dummy content and users in WordPress', 'kdk_fill_it_up'); ?></p>
-        <form method="post" id="fillitup-generate-form">
-        <table class="form-table">
-            <tr>
-                <th scope="row"><label><?php _e('Post Type', 'kdk_fill_it_up'); ?></label></th>
-                <td>
-                    <select name="type">
-                        <?php foreach ($postTypes as $postType): ?>
-                        <option value="<?php echo $postType->name; ?>"><?php echo $postType->label; ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </td>
-            </tr>
-            <tr>
-                <th scope="row"><label><?php _e('Items to generate', 'kdk_fill_it_up'); ?></label></th>
-                <td><input type="number" name="total" min="1" step="1" value="20" /></td>
-            </tr>
-            <tr>
-                <th scope="row"><label><?php _e('Generate images', 'kdk_fill_it_up'); ?></label></th>
-                <td><input type="checkbox" name="images" value="1" checked="checked" /></td>
-            </tr>
-            <tr>
-                <th scope="row"><label><?php _e('Generate image galleries', 'kdk_fill_it_up'); ?></label></th>
-                <td><input type="checkbox" name="galleries" value="1" checked="checked" /></td>
-            </tr>
-            <tr>
-                <th scope="row"><label><?php _e('Generate videos', 'kdk_fill_it_up'); ?></label></th>
-                <td><input type="checkbox" name="videos" value="1" checked="checked" /></td>
-            </tr>
-            <tr>
-                <th scope="row">
-                    <label><?php _e('Generated items author', 'kdk_fill_it_up'); ?></label>
-                </th>
-                <td>
-                    <label><input type="radio" name="author" value="self" checked="checked" /><?php _e('Yourself', 'kdk_fill_it_up'); ?></label>
-                    <label><input type="radio" name="author" value="random" /><?php _e('Random users (set # below)', 'kdk_fill_it_up'); ?></label>
-                </td>
-            </tr>
-            <tr>
-                <th scope="row"><label><?php _e('Number of random users to generate', 'kdk_fill_it_up'); ?></label></th>
-                <td><input type="number" name="users" min="0" step="1" value="0" /></td>
-            </tr>
-            <tr>
-                <th scope="row"><label><?php _e('Which role should we apply to generated users?', 'kdk_fill_it_up'); ?></label></th>
-                <td>
-                    <select name="role">
-                        <?php wp_dropdown_roles('editor'); ?>
-                    </select>
-                </td>
-            </tr>
-        </table>
-        <input type="hidden" name="offset" value="1" />
-        <input type="hidden" name="definitions" value="" />
-        <?php wp_nonce_field(); ?>
-        <?php submit_button(__('Generate', 'kdk_fill_it_up')); ?>
-        </form>
-    </div>
-    <div id="fillitup-progress-container" style="display:none;">
-        <p><b><?php _e('Please do not leave this page until the process has finished...', 'kdk_fill_it_up'); ?></b></p>
-        <div id="fillitup-percentage">0%</div>
-        <div id="fillitup-status">
-            <div id="fillitup-status-bar"></div>
-        </div>
-    </div>
-    <div id="fillitup-completed-message" style="display:none;">
-        <h3><?php _e('Success!', 'kdk_fill_it_up'); ?></h3>
-        <a href="admin.php?page=kdk_fill_it_up/admin/index.php" class="button button-primary"><?php _e('Back to Fill It Up', 'kdk_fill_it_up'); ?></a> <?php _e('or', 'kdk_fill_it_up'); ?> <a id="fillitup-start-over-button" href="#" class="button button-primary"><?php _e('Start Over', 'kdk_fill_it_up'); ?></a>
-        <img id="fillitup-success-img" src="<?php echo plugins_url(); ?>/kdk_fill_it_up/admin/assets/images/sam_rockwell_yeah.gif" alt="Success!" />
-    </div>
-    <div id="fillItUpAdminFooter">
-        <a target="_blank" href="https://github.com/kodeka/kdk_fill_it_up">Fill It Up v1.0.3</a> | Copyright &copy; 2018-<?php echo date('Y'); ?> <a target="_blank" href="https://kodeka.io">Kodeka OÜ</a>.
+        <section id="fillitup-form-container" class="fillitup-card">
+            <div class="fillitup-card-header">
+                <h2><?php esc_html_e('Content & User Generator', 'kdk_fill_it_up'); ?></h2>
+                <p><?php esc_html_e('Choose your post type, media options, and user settings below.', 'kdk_fill_it_up'); ?></p>
+            </div>
+            <form method="post" id="fillitup-generate-form" class="fillitup-form">
+                <div class="fillitup-card-body">
+                    <div class="fillitup-form-grid">
+                        <div class="fillitup-field">
+                            <label class="fillitup-label" for="fillitup-type"><?php esc_html_e('Post Type', 'kdk_fill_it_up'); ?></label>
+                            <select id="fillitup-type" name="type" class="fillitup-select">
+                                <?php foreach ($this->postTypes as $postType) : ?>
+                                    <option value="<?php echo esc_attr($postType->name); ?>"><?php echo esc_html($postType->label); ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div class="fillitup-field">
+                            <label class="fillitup-label" for="fillitup-total"><?php esc_html_e('Items to generate', 'kdk_fill_it_up'); ?></label>
+                            <input id="fillitup-total" type="number" name="total" min="1" max="500" step="1" value="20" class="fillitup-input" />
+                        </div>
+                    </div>
+
+                    <div class="fillitup-divider"></div>
+
+                    <div class="fillitup-field">
+                        <span class="fillitup-label"><?php esc_html_e('Media & Rich Content', 'kdk_fill_it_up'); ?></span>
+                        <div class="fillitup-check-grid">
+                            <label class="fillitup-check-card">
+                                <input type="checkbox" name="images" value="1" checked />
+                                <div>
+                                    <strong><?php esc_html_e('Featured Images', 'kdk_fill_it_up'); ?></strong>
+                                    <span><?php esc_html_e('Attach high-res WebP featured images to each item.', 'kdk_fill_it_up'); ?></span>
+                                </div>
+                            </label>
+
+                            <label class="fillitup-check-card">
+                                <input type="checkbox" name="galleries" value="1" checked />
+                                <div>
+                                    <strong><?php esc_html_e('Image Galleries', 'kdk_fill_it_up'); ?></strong>
+                                    <span><?php esc_html_e('Embed a WordPress gallery block inside post content.', 'kdk_fill_it_up'); ?></span>
+                                </div>
+                            </label>
+
+                            <label class="fillitup-check-card">
+                                <input type="checkbox" name="videos" value="1" checked />
+                                <div>
+                                    <strong><?php esc_html_e('Embedded Videos', 'kdk_fill_it_up'); ?></strong>
+                                    <span><?php esc_html_e('Include responsive oEmbed video links.', 'kdk_fill_it_up'); ?></span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="fillitup-divider"></div>
+
+                    <div class="fillitup-form-grid">
+                        <div class="fillitup-field">
+                            <span class="fillitup-label"><?php esc_html_e('Generated Items Author', 'kdk_fill_it_up'); ?></span>
+                            <div class="fillitup-radio-group">
+                                <label class="fillitup-radio-option">
+                                    <input type="radio" name="author" value="self" checked />
+                                    <span><?php esc_html_e('Yourself (current user)', 'kdk_fill_it_up'); ?></span>
+                                </label>
+                                <label class="fillitup-radio-option">
+                                    <input type="radio" name="author" value="random" />
+                                    <span><?php esc_html_e('Random users', 'kdk_fill_it_up'); ?></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="fillitup-field">
+                            <label class="fillitup-label" for="fillitup-users"><?php esc_html_e('New random users to create', 'kdk_fill_it_up'); ?></label>
+                            <input id="fillitup-users" type="number" name="users" min="0" max="100" step="1" value="0" class="fillitup-input" />
+                            <p class="fillitup-help"><?php esc_html_e('Includes AI-generated portrait avatars from this-person-does-not-exist.com.', 'kdk_fill_it_up'); ?></p>
+                        </div>
+
+                        <div class="fillitup-field">
+                            <label class="fillitup-label" for="fillitup-role"><?php esc_html_e('Role for generated users', 'kdk_fill_it_up'); ?></label>
+                            <select id="fillitup-role" name="role" class="fillitup-select">
+                                <?php wp_dropdown_roles('editor'); ?>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fillitup-card-footer">
+                    <button type="submit" id="fillitup-submit-btn" class="fillitup-btn fillitup-btn-primary">
+                        <?php esc_html_e('Start Generating', 'kdk_fill_it_up'); ?>
+                    </button>
+                </div>
+
+                <input type="hidden" name="offset" value="1" />
+                <input type="hidden" name="definitions" value="" />
+            </form>
+        </section>
+
+        <section id="fillitup-progress-container" class="fillitup-card" hidden>
+            <div class="fillitup-card-header">
+                <div class="fillitup-progress-head">
+                    <div>
+                        <h2><?php esc_html_e('Generating Content', 'kdk_fill_it_up'); ?></h2>
+                        <p id="fillitup-status-text"><?php esc_html_e('Please keep this tab open until the process completes.', 'kdk_fill_it_up'); ?></p>
+                    </div>
+                    <div id="fillitup-percentage" class="fillitup-percentage">0%</div>
+                </div>
+            </div>
+            <div class="fillitup-card-body">
+                <div class="fillitup-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="fillitup-progress-track">
+                    <div id="fillitup-status-bar" class="fillitup-progress-bar"></div>
+                </div>
+
+                <div class="fillitup-stats-grid">
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Progress', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-stat-count" class="fillitup-stat-value">0 / 0</strong>
+                    </div>
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Elapsed', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-stat-elapsed" class="fillitup-stat-value">00:00</strong>
+                    </div>
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Est. Remaining', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-stat-eta" class="fillitup-stat-value">--:--</strong>
+                    </div>
+                </div>
+
+                <div class="fillitup-log-wrap">
+                    <div class="fillitup-log-header"><?php esc_html_e('Activity Log', 'kdk_fill_it_up'); ?></div>
+                    <ul id="fillitup-activity-log" class="fillitup-activity-log"></ul>
+                </div>
+
+                <div id="fillitup-error-banner" class="fillitup-alert fillitup-alert-error" hidden></div>
+
+                <div id="fillitup-completed-message" class="fillitup-completed" hidden>
+                    <div class="fillitup-completed-actions">
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup')); ?>" class="fillitup-btn fillitup-btn-outline">
+                            <?php esc_html_e('Back to Dashboard', 'kdk_fill_it_up'); ?>
+                        </a>
+                        <button type="button" id="fillitup-start-over-button" class="fillitup-btn fillitup-btn-primary">
+                            <?php esc_html_e('Generate More', 'kdk_fill_it_up'); ?>
+                        </button>
+                    </div>
+                    <img id="fillitup-success-img" src="<?php echo esc_url(FILLITUP_URL . 'admin/assets/images/sam_rockwell_yeah.gif'); ?>" alt="<?php esc_attr_e('Success!', 'kdk_fill_it_up'); ?>" />
+                </div>
+            </div>
+        </section>
+
+        <footer class="fillitup-footer">
+            <a target="_blank" rel="noopener noreferrer" href="https://github.com/fevangelou/fill-it-up-for-wordpress">Fill It Up v<?php echo esc_html(FILLITUP_VERSION); ?></a>
+            <span>&middot;</span>
+            <span>Copyright &copy; 2010&ndash;<?php echo esc_html(gmdate('Y')); ?> <a target="_blank" rel="noopener noreferrer" href="https://nuevvo.com">Nuevvo Webware P.C.</a></span>
+        </footer>
     </div>
 </div>

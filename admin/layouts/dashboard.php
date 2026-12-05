@@ -1,9 +1,12 @@
 <?php
+
+declare(strict_types=1);
+
 /**
- * @version    1.x
- * @package    Fill It Up (Plugin)
- * @author     Kodeka - https://kodeka.io
- * @copyright  Copyright (c) 2018 - 2020 Kodeka OÜ. All rights reserved.
+ * @version    2.0.0
+ * @package    Fill It Up (for WordPress)
+ * @author     Nuevvo Webware P.C. - https://nuevvo.com
+ * @copyright  Copyright (c) 2010 - 2026 Nuevvo Webware P.C. All rights reserved.
  * @license    GNU/GPL license: https://www.gnu.org/copyleft/gpl.html
  */
 
@@ -12,85 +15,149 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+$sourceLabels = [
+    'bundled' => __('Bundled WebP Assets (1920x1280)', 'kdk_fill_it_up'),
+    'picsum' => __('Picsum Photos API (Dynamic WebP)', 'kdk_fill_it_up'),
+    'custom_url' => __('Custom Remote Definitions URL', 'kdk_fill_it_up'),
+];
+$currentSourceLabel = $sourceLabels[$this->info['imageSource']] ?? $sourceLabels['bundled'];
 ?>
+<div class="wrap fillitup-wrap">
+    <div class="fillitup-shell">
+        <header class="fillitup-header">
+            <div class="fillitup-brand">
+                <img class="fillitup-logo" src="<?php echo esc_url(FILLITUP_URL . 'admin/assets/images/fillitup.svg'); ?>" alt="Fill It Up" width="28" height="24" />
+                <div>
+                    <div class="fillitup-title-row">
+                        <h1><?php esc_html_e('Fill It Up', 'kdk_fill_it_up'); ?></h1>
+                        <span class="fillitup-badge fillitup-badge-neutral">v<?php echo esc_html(FILLITUP_VERSION); ?></span>
+                    </div>
+                    <p class="fillitup-subtitle"><?php esc_html_e('Dummy content & user generator for WordPress', 'kdk_fill_it_up'); ?></p>
+                </div>
+            </div>
+            <nav class="fillitup-nav" aria-label="<?php esc_attr_e('Plugin navigation', 'kdk_fill_it_up'); ?>">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup')); ?>" class="fillitup-nav-link is-active"><?php esc_html_e('Dashboard', 'kdk_fill_it_up'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup-generator')); ?>" class="fillitup-nav-link"><?php esc_html_e('Generator', 'kdk_fill_it_up'); ?></a>
+                <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup-settings')); ?>" class="fillitup-nav-link"><?php esc_html_e('Settings', 'kdk_fill_it_up'); ?></a>
+            </nav>
+        </header>
 
-<div class="wrap">
-    <h2 class="plugin-title">Fill It Up</h2>
-    <div id="poststuff">
-        <div id="col-container" class="metabox-holder">
-            <div id="col-right">
-                <div class="fillItUpContainer col-wrap">
-                    <table class="wp-list-table widefat fixed striped">
+        <div class="fillitup-grid fillitup-grid-2">
+            <section class="fillitup-card">
+                <div class="fillitup-card-header">
+                    <h2><?php esc_html_e('About Fill It Up', 'kdk_fill_it_up'); ?></h2>
+                    <p><?php esc_html_e('Prototype WordPress sites in seconds with realistic posts, WebP imagery, galleries, videos, and AI-generated user avatars.', 'kdk_fill_it_up'); ?></p>
+                </div>
+                <div class="fillitup-card-body">
+                    <div class="fillitup-feature-list">
+                        <div class="fillitup-feature-item">
+                            <span class="fillitup-dot"></span>
+                            <span><?php esc_html_e('15 curated categories with 1920px WebP imagery bundled out of the box.', 'kdk_fill_it_up'); ?></span>
+                        </div>
+                        <div class="fillitup-feature-item">
+                            <span class="fillitup-dot"></span>
+                            <span><?php esc_html_e('Supports posts, pages, and any public custom post type.', 'kdk_fill_it_up'); ?></span>
+                        </div>
+                        <div class="fillitup-feature-item">
+                            <span class="fillitup-dot"></span>
+                            <span><?php esc_html_e('Optional user generation with portraits from this-person-does-not-exist.com.', 'kdk_fill_it_up'); ?></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="fillitup-card-footer">
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup-generator')); ?>" class="fillitup-btn fillitup-btn-primary">
+                        <?php esc_html_e('Generate Content & Users', 'kdk_fill_it_up'); ?>
+                    </a>
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=fillitup-settings')); ?>" class="fillitup-btn fillitup-btn-outline">
+                        <?php esc_html_e('Configure Source', 'kdk_fill_it_up'); ?>
+                    </a>
+                </div>
+            </section>
+
+            <section class="fillitup-card">
+                <div class="fillitup-card-header">
+                    <h2><?php esc_html_e('Environment & Status', 'kdk_fill_it_up'); ?></h2>
+                    <p><?php esc_html_e('Runtime capabilities detected on this WordPress installation.', 'kdk_fill_it_up'); ?></p>
+                </div>
+                <div class="fillitup-card-body">
+                    <div class="fillitup-kv-list">
+                        <div class="fillitup-kv-row">
+                            <span class="fillitup-kv-key"><?php esc_html_e('PHP Version', 'kdk_fill_it_up'); ?></span>
+                            <span class="fillitup-kv-val"><code><?php echo esc_html((string) $this->info['php']); ?></code></span>
+                        </div>
+                        <div class="fillitup-kv-row">
+                            <span class="fillitup-kv-key"><?php esc_html_e('GD Image Library', 'kdk_fill_it_up'); ?></span>
+                            <span class="fillitup-kv-val">
+                                <?php if ($this->info['gd']) : ?>
+                                    <span class="fillitup-badge fillitup-badge-success"><?php echo esc_html((string) $this->info['gd']); ?></span>
+                                <?php else : ?>
+                                    <span class="fillitup-badge fillitup-badge-warn"><?php esc_html_e('Disabled', 'kdk_fill_it_up'); ?></span>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                        <div class="fillitup-kv-row">
+                            <span class="fillitup-kv-key"><?php esc_html_e('WebP Support', 'kdk_fill_it_up'); ?></span>
+                            <span class="fillitup-kv-val">
+                                <?php if ($this->info['webp']) : ?>
+                                    <span class="fillitup-badge fillitup-badge-success"><?php esc_html_e('Enabled', 'kdk_fill_it_up'); ?></span>
+                                <?php else : ?>
+                                    <span class="fillitup-badge fillitup-badge-warn"><?php esc_html_e('Unavailable', 'kdk_fill_it_up'); ?></span>
+                                <?php endif; ?>
+                            </span>
+                        </div>
+                        <div class="fillitup-kv-row">
+                            <span class="fillitup-kv-key"><?php esc_html_e('Memory Limit', 'kdk_fill_it_up'); ?></span>
+                            <span class="fillitup-kv-val"><code><?php echo esc_html((string) $this->info['memory']); ?></code></span>
+                        </div>
+                        <div class="fillitup-kv-row">
+                            <span class="fillitup-kv-key"><?php esc_html_e('Active Image Source', 'kdk_fill_it_up'); ?></span>
+                            <span class="fillitup-kv-val"><?php echo esc_html($currentSourceLabel); ?></span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <section class="fillitup-card fillitup-mt">
+            <div class="fillitup-card-header">
+                <h2><?php esc_html_e('Credits & Components', 'kdk_fill_it_up'); ?></h2>
+            </div>
+            <div class="fillitup-card-body">
+                <div class="fillitup-table-wrap">
+                    <table class="fillitup-table">
                         <thead>
                             <tr>
-                                <th><?php _e('System Information', 'kdk_fill_it_up'); ?></th>
-                                <th><?php _e('Credits', 'kdk_fill_it_up'); ?></th>
+                                <th><?php esc_html_e('Component', 'kdk_fill_it_up'); ?></th>
+                                <th><?php esc_html_e('Purpose', 'kdk_fill_it_up'); ?></th>
+                                <th><?php esc_html_e('License / Source', 'kdk_fill_it_up'); ?></th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td class="fillItUpInformation">
-                                    <table class="adminlist table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th><?php _e('Check', 'kdk_fill_it_up'); ?></th>
-                                                <th><?php _e('Result', 'kdk_fill_it_up'); ?></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td><strong><?php _e('PHP Version', 'kdk_fill_it_up'); ?></strong></td>
-                                                <td><?php echo $this->info['php']; ?></td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong><?php _e('GD Image Library', 'kdk_fill_it_up'); ?></strong></td>
-                                                <td><?php echo ($this->info['gd'])? $this->info['gd'] : JText::_('Disabled', 'kdk_fill_it_up'); ?></td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong><?php _e('Memory Limit', 'kdk_fill_it_up'); ?></strong></td>
-                                                <td><?php echo $this->info['memory']; ?></td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
-                                <td class="fillItUpCredits">
-                                    <table class="adminlist table-striped">
-                                        <thead>
-                                            <tr>
-                                                <th><?php _e('Provider', 'kdk_fill_it_up'); ?></th>
-                                                <th><?php _e('Version', 'kdk_fill_it_up'); ?></th>
-                                                <th><?php _e('Type', 'kdk_fill_it_up'); ?></th>
-                                                <th><?php _e('License', 'kdk_fill_it_up'); ?></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr>
-                                                <td><a target="_blank" href="https://github.com/fzaninotto/Faker">Faker</a></td>
-                                                <td>1.5.0</td>
-                                                <td><?php _e('PHP class', 'kdk_fill_it_up'); ?></td>
-                                                <td><?php _e('MIT', 'kdk_fill_it_up'); ?></td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </td>
+                                <td><strong><?php esc_html_e('FillItUpGenerator', 'kdk_fill_it_up'); ?></strong></td>
+                                <td><?php esc_html_e('Purpose-built lightweight PHP 7.4+ content & user generator', 'kdk_fill_it_up'); ?></td>
+                                <td><?php esc_html_e('GNU/GPL (Built-in)', 'kdk_fill_it_up'); ?></td>
+                            </tr>
+                            <tr>
+                                <td><strong><a target="_blank" rel="noopener noreferrer" href="https://this-person-does-not-exist.com">This Person Does Not Exist</a></strong></td>
+                                <td><?php esc_html_e('AI-generated user avatar portraits', 'kdk_fill_it_up'); ?></td>
+                                <td><?php esc_html_e('Public API', 'kdk_fill_it_up'); ?></td>
+                            </tr>
+                            <tr>
+                                <td><strong><a target="_blank" rel="noopener noreferrer" href="https://picsum.photos">Lorem Picsum</a></strong></td>
+                                <td><?php esc_html_e('Optional dynamic 1920px WebP photography', 'kdk_fill_it_up'); ?></td>
+                                <td><?php esc_html_e('Public API', 'kdk_fill_it_up'); ?></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
-            <div id="col-left">
-                <div class="postbox col-wrap">
-                    <h2><?php _e('About', 'kdk_fill_it_up'); ?></h2>
-                    <div class="inside">
-                        <?php _e('Fill It Up is a simple tool you can use to mass generate dummy content & users for your WordPress website. By using Fill It Up you speed up the initial development process until actual, proper content is in place.', 'kdk_fill_it_up'); ?>
-                    </div>
-                </div>
-                <a href="admin.php?page=kdk_fill_it_up/admin/index.php&amp;view=posts" class="button button-primary button-large"><?php _e('Generate content & users', 'kdk_fill_it_up'); ?></a>
-            </div>
-            <div class="clr"></div>
-        </div>
-        <div id="fillItUpAdminFooter">
-            <a target="_blank" href="https://github.com/kodeka/kdk_fill_it_up">Fill It Up v1.0.3</a> | Copyright &copy; 2018-<?php echo date('Y'); ?> <a target="_blank" href="https://kodeka.io">Kodeka OÜ</a>.
-        </div>
+        </section>
+
+        <footer class="fillitup-footer">
+            <a target="_blank" rel="noopener noreferrer" href="https://github.com/fevangelou/fill-it-up-for-wordpress">Fill It Up v<?php echo esc_html(FILLITUP_VERSION); ?></a>
+            <span>&middot;</span>
+            <span>Copyright &copy; 2010&ndash;<?php echo esc_html(gmdate('Y')); ?> <a target="_blank" rel="noopener noreferrer" href="https://nuevvo.com">Nuevvo Webware P.C.</a></span>
+        </footer>
     </div>
 </div>
