@@ -120,6 +120,7 @@ class FillItUpController
         $imagesFlag = !empty($_POST['images']);
         $videosFlag = !empty($_POST['videos']);
         $galleriesFlag = !empty($_POST['galleries']);
+        $socialFlag = !empty($_POST['social']);
         $authorFlag = isset($_POST['author']) ? sanitize_key(wp_unslash($_POST['author'])) : 'self';
 
         $total = isset($_POST['total']) ? absint($_POST['total']) : 1;
@@ -167,17 +168,17 @@ class FillItUpController
             $content .= '<!--more-->';
             $content .= '<p>' . implode('</p><p>', $bodyParagraphs) . '</p>';
 
-            if ($galleriesFlag) {
-                $galleryMarkup = $this->getRandomGallery($category);
-                if ($galleryMarkup !== '') {
-                    $content .= '<h3>' . esc_html__('Image Gallery', 'kdk_fill_it_up') . '</h3>' . "\n" . $galleryMarkup;
-                }
-            }
-
             if ($videosFlag) {
                 $mediaUrl = $this->getRandomMedia($category);
                 if ($mediaUrl !== '') {
-                    $content .= '<h3>' . esc_html__('Video', 'kdk_fill_it_up') . '</h3>' . "\n" . $mediaUrl . "\n";
+                    $content .= '<h3>' . esc_html__('Video', 'kdk_fill_it_up') . '</h3>' . "\n\n" . $mediaUrl . "\n\n";
+                }
+            }
+
+            if ($socialFlag) {
+                $socialUrls = $this->getRandomSocialEmbeds();
+                if (!empty($socialUrls)) {
+                    $content .= '<h3>' . esc_html__('Social', 'kdk_fill_it_up') . '</h3>' . "\n\n" . implode("\n\n", $socialUrls) . "\n\n";
                 }
             }
 
@@ -194,6 +195,17 @@ class FillItUpController
         $postId = wp_insert_post($row, true);
         if (is_wp_error($postId)) {
             wp_send_json_error(['message' => $postId->get_error_message()], 500);
+        }
+
+        if (post_type_supports($type, 'editor') && $galleriesFlag) {
+            $galleryMarkup = $this->generateGalleryBlock($postId, $category);
+            if ($galleryMarkup !== '') {
+                $updatedContent = ($row['post_content'] ?? '') . '<h3>' . esc_html__('Image Gallery', 'kdk_fill_it_up') . '</h3>' . "\n\n" . $galleryMarkup . "\n\n";
+                wp_update_post([
+                    'ID' => $postId,
+                    'post_content' => $updatedContent,
+                ]);
+            }
         }
 
         if (is_object_in_taxonomy($type, 'category') && !empty($category->id)) {
@@ -308,55 +320,58 @@ class FillItUpController
 
     private function attachFeaturedImage(int $postId, object $category): int
     {
+        $imported = $this->importCategoryImageToMediaLibrary($postId, $category);
+        if ($imported === null) {
+            return 0;
+        }
+
+        set_post_thumbnail($postId, $imported['id']);
+
+        return $imported['id'];
+    }
+
+    /**
+     * @return array{id: int, url: string}|null
+     */
+    private function importCategoryImageToMediaLibrary(int $postId, object $category, ?string $specificFile = null): ?array
+    {
         $sourceMode = $category->sourceMode ?? 'bundled';
         $uploadDirectory = wp_upload_dir();
         $target = '';
         $filename = '';
 
         if ($sourceMode === 'picsum') {
-            $seed = 'fillitup-' . ($category->slug ?? 'post') . '-' . $postId . '-' . random_int(1, 9999);
+            $seed = 'fillitup-' . ($category->slug ?? 'post') . '-' . $postId . '-' . random_int(1, 99999);
             $url = 'https://picsum.photos/seed/' . rawurlencode($seed) . '/1920/1280.webp';
             $response = wp_remote_get($url, ['timeout' => 25]);
             if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-                return 0;
+                return null;
             }
             $buffer = wp_remote_retrieve_body($response);
             if ($buffer === '') {
-                return 0;
+                return null;
             }
             $filename = wp_unique_filename($uploadDirectory['path'], sanitize_file_name($seed . '.webp'));
             $target = $uploadDirectory['path'] . '/' . $filename;
             file_put_contents($target, $buffer);
-        } elseif ($sourceMode === 'bundled') {
-            $relDir = isset($category->images) ? ltrim((string) $category->images, '/') : '';
-            $absDir = FILLITUP_DIR . $relDir;
-            $images = glob($absDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
-            if (empty($images)) {
-                return 0;
-            }
-            $picked = $images[array_rand($images)];
-            $filename = wp_unique_filename($uploadDirectory['path'], basename($picked));
-            $target = $uploadDirectory['path'] . '/' . $filename;
-            if (!copy($picked, $target)) {
-                return 0;
-            }
         } else {
-            // custom_url mode (extracted temp folder inside wp_upload_dir)
-            $relFolder = isset($category->images) ? (string) $category->images : '';
-            $images = glob($uploadDirectory['basedir'] . $relFolder . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
-            if (empty($images)) {
-                return 0;
+            $picked = $specificFile;
+            if ($picked === null) {
+                $images = $this->listCategoryImages($category);
+                if (empty($images)) {
+                    return null;
+                }
+                $picked = $images[array_rand($images)];
             }
-            $picked = $images[array_rand($images)];
             $filename = wp_unique_filename($uploadDirectory['path'], basename($picked));
             $target = $uploadDirectory['path'] . '/' . $filename;
             if (!copy($picked, $target)) {
-                return 0;
+                return null;
             }
         }
 
         if ($target === '' || !file_exists($target)) {
-            return 0;
+            return null;
         }
 
         require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -375,28 +390,53 @@ class FillItUpController
             }
         }
 
+        $url = $uploadDirectory['url'] . '/' . $filename;
         $attachment = [
             'post_mime_type' => $filetype['type'] ?: 'image/webp',
-            'guid' => $uploadDirectory['url'] . '/' . $filename,
+            'guid' => $url,
             'post_parent' => $postId,
             'post_title' => $title,
             'post_content' => $content,
             'post_status' => 'inherit',
         ];
 
-        $thumbnailId = wp_insert_attachment($attachment, $target, $postId);
-        if (is_wp_error($thumbnailId) || !$thumbnailId) {
-            return 0;
+        $attachmentId = wp_insert_attachment($attachment, $target, $postId);
+        if (is_wp_error($attachmentId) || !$attachmentId) {
+            return null;
         }
 
-        $metadata = wp_generate_attachment_metadata($thumbnailId, $target);
+        $metadata = wp_generate_attachment_metadata($attachmentId, $target);
         if (is_array($metadata)) {
-            wp_update_attachment_metadata($thumbnailId, $metadata);
+            wp_update_attachment_metadata($attachmentId, $metadata);
         }
 
-        set_post_thumbnail($postId, $thumbnailId);
+        return [
+            'id' => (int) $attachmentId,
+            'url' => $url,
+        ];
+    }
 
-        return (int) $thumbnailId;
+    /**
+     * @return array<int, string>
+     */
+    private function listCategoryImages(object $category): array
+    {
+        $sourceMode = $category->sourceMode ?? 'bundled';
+        $uploadDirectory = wp_upload_dir();
+
+        if ($sourceMode === 'bundled') {
+            $relDir = isset($category->images) ? ltrim((string) $category->images, '/') : '';
+            $images = glob(FILLITUP_DIR . $relDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
+            return is_array($images) ? $images : [];
+        }
+
+        if ($sourceMode === 'custom_url') {
+            $relFolder = isset($category->images) ? (string) $category->images : '';
+            $images = glob($uploadDirectory['basedir'] . $relFolder . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
+            return is_array($images) ? $images : [];
+        }
+
+        return [];
     }
 
     private function generateUsers(int $count, string $role, FillItUpGenerator $generator): int
@@ -509,30 +549,74 @@ class FillItUpController
         return (string) $category->media[array_rand($category->media)];
     }
 
-    private function getRandomGallery(object $category): string
+    private function generateGalleryBlock(int $postId, object $category): string
     {
         if (!empty($category->galleries) && is_array($category->galleries)) {
             return (string) $category->galleries[array_rand($category->galleries)];
         }
 
-        // Generate a native WordPress gallery block from bundled category images
-        if (($category->sourceMode ?? '') === 'bundled' && !empty($category->images)) {
-            $relDir = ltrim((string) $category->images, '/');
-            $images = glob(FILLITUP_DIR . $relDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG}', GLOB_BRACE);
+        $importedItems = [];
+        $sourceMode = $category->sourceMode ?? 'bundled';
+
+        if ($sourceMode === 'picsum') {
+            for ($i = 0; $i < 3; $i++) {
+                $imported = $this->importCategoryImageToMediaLibrary($postId, $category);
+                if ($imported !== null) {
+                    $importedItems[] = $imported;
+                }
+            }
+        } else {
+            $images = $this->listCategoryImages($category);
             if (!empty($images)) {
                 shuffle($images);
                 $selected = array_slice($images, 0, min(3, count($images)));
-                $items = '';
                 foreach ($selected as $imgPath) {
-                    $imgUrl = esc_url(FILLITUP_URL . $relDir . '/' . basename($imgPath));
-                    $items .= '<figure class="wp-block-image size-large"><img src="' . $imgUrl . '" alt="' . esc_attr($category->name ?? 'Gallery image') . '" /></figure>';
+                    $imported = $this->importCategoryImageToMediaLibrary($postId, $category, $imgPath);
+                    if ($imported !== null) {
+                        $importedItems[] = $imported;
+                    }
                 }
-
-                return '<!-- wp:gallery {"linkTo":"none"} --><figure class="wp-block-gallery has-nested-images columns-default is-cropped">' . $items . '</figure><!-- /wp:gallery -->';
             }
         }
 
-        return '';
+        if (empty($importedItems)) {
+            return '';
+        }
+
+        $figures = '';
+        foreach ($importedItems as $item) {
+            $figures .= sprintf(
+                '<figure class="wp-block-image size-large"><img src="%s" alt="%s" class="wp-image-%d"/></figure>',
+                esc_url($item['url']),
+                esc_attr($category->name ?? 'Gallery image'),
+                $item['id']
+            );
+        }
+
+        return '<!-- wp:gallery {"linkTo":"none"} -->' . "\n"
+            . '<figure class="wp-block-gallery has-nested-images columns-default is-cropped">' . $figures . '</figure>' . "\n"
+            . '<!-- /wp:gallery -->';
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function getRandomSocialEmbeds(): array
+    {
+        $pool = [
+            'https://x.com/WordPress/status/1848394851994820608',
+            'https://x.com/vercel/status/1849479088253440196',
+            'https://www.instagram.com/p/C-2z5yIuQ9v/',
+            'https://www.instagram.com/p/DBeR8z_tA3k/',
+            'https://www.facebook.com/WordPress/posts/pfbid02uL9yZ9vL4nJ2xH3yJ8c5xR7qW8nK4pL5mB6cV7dE8fG9hJ0kL1mN2oP3qR4sT5u',
+            'https://www.tiktok.com/@wordpress/video/7381234567890123456',
+            'https://www.tiktok.com/@nasa/video/7394567890123456789',
+        ];
+
+        shuffle($pool);
+        $count = random_int(1, 2);
+
+        return array_slice($pool, 0, $count);
     }
 
     /**

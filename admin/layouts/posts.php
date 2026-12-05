@@ -84,7 +84,15 @@ if (!defined('ABSPATH')) {
                                 <input type="checkbox" name="videos" value="1" checked />
                                 <div>
                                     <strong><?php esc_html_e('Embedded Videos', 'kdk_fill_it_up'); ?></strong>
-                                    <span><?php esc_html_e('Include responsive oEmbed video links.', 'kdk_fill_it_up'); ?></span>
+                                    <span><?php esc_html_e('Include YouTube oEmbed video links.', 'kdk_fill_it_up'); ?></span>
+                                </div>
+                            </label>
+
+                            <label class="fillitup-check-card">
+                                <input type="checkbox" name="social" value="1" checked />
+                                <div>
+                                    <strong><?php esc_html_e('Social Embeds', 'kdk_fill_it_up'); ?></strong>
+                                    <span><?php esc_html_e('Add X, Instagram, Facebook, or TikTok URLs on their own lines.', 'kdk_fill_it_up'); ?></span>
                                 </div>
                             </label>
                         </div>
