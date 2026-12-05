@@ -120,6 +120,40 @@ $currentSourceLabel = $sourceLabels[$this->info['imageSource']] ?? $sourceLabels
 
         <section class="fillitup-card fillitup-mt">
             <div class="fillitup-card-header">
+                <h2><?php esc_html_e('Generated Content Cleanup', 'kdk_fill_it_up'); ?></h2>
+                <p><?php esc_html_e('Safely remove only the posts, media attachments, categories, tags, and users created by Fill It Up, restoring your site to its pre-generation state.', 'kdk_fill_it_up'); ?></p>
+            </div>
+            <div class="fillitup-card-body">
+                <div class="fillitup-stats-grid fillitup-stats-grid-4">
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Generated Posts', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-count-posts" class="fillitup-stat-value"><?php echo esc_html((string) $this->counts['posts']); ?></strong>
+                    </div>
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Media Files', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-count-attachments" class="fillitup-stat-value"><?php echo esc_html((string) $this->counts['attachments']); ?></strong>
+                    </div>
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Categories & Tags', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-count-terms" class="fillitup-stat-value"><?php echo esc_html((string) $this->counts['terms']); ?></strong>
+                    </div>
+                    <div class="fillitup-stat-box">
+                        <span class="fillitup-stat-label"><?php esc_html_e('Generated Users', 'kdk_fill_it_up'); ?></span>
+                        <strong id="fillitup-count-users" class="fillitup-stat-value"><?php echo esc_html((string) $this->counts['users']); ?></strong>
+                    </div>
+                </div>
+                <div id="fillitup-clear-feedback" class="fillitup-alert" hidden></div>
+            </div>
+            <div class="fillitup-card-footer">
+                <?php $hasGenerated = ($this->counts['posts'] + $this->counts['attachments'] + $this->counts['terms'] + $this->counts['users']) > 0; ?>
+                <button type="button" id="fillitup-clear-btn" class="fillitup-btn fillitup-btn-destructive" <?php disabled(!$hasGenerated); ?>>
+                    <?php esc_html_e('Clear All Generated Content', 'kdk_fill_it_up'); ?>
+                </button>
+            </div>
+        </section>
+
+        <section class="fillitup-card fillitup-mt">
+            <div class="fillitup-card-header">
                 <h2><?php esc_html_e('Credits & Components', 'kdk_fill_it_up'); ?></h2>
             </div>
             <div class="fillitup-card-body">

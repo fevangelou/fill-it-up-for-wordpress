@@ -22,6 +22,14 @@ class FillItUpViewDashboard
     /** @var array<string, mixed> */
     public array $info = [];
 
+    /** @var array{posts: int, attachments: int, terms: int, users: int} */
+    public array $counts = [
+        'posts' => 0,
+        'attachments' => 0,
+        'terms' => 0,
+        'users' => 0,
+    ];
+
     public function display(): void
     {
         $gdVersion = false;
@@ -39,6 +47,8 @@ class FillItUpViewDashboard
             'memory' => (string) ini_get('memory_limit'),
             'imageSource' => (string) get_option('fillitup_image_source', 'bundled'),
         ];
+
+        $this->counts = FillItUpController::getGeneratedCounts();
 
         $layout = FILLITUP_DIR . 'admin/layouts/' . $this->layout . '.php';
         ob_start();

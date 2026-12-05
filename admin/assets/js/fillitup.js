@@ -256,8 +256,68 @@
         });
     };
 
+    const initDashboardCleanup = () => {
+        const clearBtn = document.getElementById('fillitup-clear-btn');
+        const feedbackEl = document.getElementById('fillitup-clear-feedback');
+        if (!clearBtn || !feedbackEl) {
+            return;
+        }
+
+        clearBtn.addEventListener('click', async () => {
+            const confirmMsg = config.strings.confirmClear || 'Delete all Fill It Up generated content?';
+            if (!window.confirm(confirmMsg)) {
+                return;
+            }
+
+            clearBtn.disabled = true;
+            clearBtn.textContent = config.strings.clearing || 'Clearing...';
+            feedbackEl.hidden = true;
+            feedbackEl.className = 'fillitup-alert';
+
+            try {
+                const body = new FormData();
+                body.append('nonce', config.nonce);
+
+                const response = await fetch(`${config.ajaxUrl}?action=fillitup&task=clear`, {
+                    method: 'POST',
+                    body,
+                    credentials: 'same-origin',
+                });
+
+                const payload = await response.json();
+                if (!response.ok || !payload.success) {
+                    const msg = payload?.data?.message || response.statusText || 'Failed to clear content.';
+                    feedbackEl.classList.add('fillitup-alert-error');
+                    feedbackEl.textContent = msg;
+                    feedbackEl.hidden = false;
+                    clearBtn.disabled = false;
+                    clearBtn.textContent = config.strings.clearButton || 'Clear All Generated Content';
+                    return;
+                }
+
+                const d = payload.data;
+                document.getElementById('fillitup-count-posts').textContent = '0';
+                document.getElementById('fillitup-count-attachments').textContent = '0';
+                document.getElementById('fillitup-count-terms').textContent = '0';
+                document.getElementById('fillitup-count-users').textContent = '0';
+
+                feedbackEl.classList.add('fillitup-alert-success');
+                feedbackEl.textContent = `Cleared ${d.deletedPosts} post(s), ${d.deletedAttachments} media file(s), ${d.deletedTerms} term(s), and ${d.deletedUsers} user(s).`;
+                feedbackEl.hidden = false;
+                clearBtn.textContent = config.strings.clearButton || 'Clear All Generated Content';
+            } catch (err) {
+                feedbackEl.classList.add('fillitup-alert-error');
+                feedbackEl.textContent = err instanceof Error ? err.message : String(err);
+                feedbackEl.hidden = false;
+                clearBtn.disabled = false;
+                clearBtn.textContent = config.strings.clearButton || 'Clear All Generated Content';
+            }
+        });
+    };
+
     document.addEventListener('DOMContentLoaded', () => {
         initSettingsPage();
         initGeneratorPage();
+        initDashboardCleanup();
     });
 })();

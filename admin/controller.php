@@ -20,7 +20,7 @@ class FillItUpController
     public function execute(string $task, ?string $defaultView = null): bool
     {
         $task = $task !== '' ? strtolower($task) : 'display';
-        $allowedTasks = ['display', 'definitions', 'generate'];
+        $allowedTasks = ['display', 'definitions', 'generate', 'clear'];
 
         if (!in_array($task, $allowedTasks, true) || !method_exists($this, $task)) {
             status_header(404);
@@ -197,6 +197,8 @@ class FillItUpController
             wp_send_json_error(['message' => $postId->get_error_message()], 500);
         }
 
+        add_post_meta($postId, '_fillitup_generated', '1', true);
+
         if (post_type_supports($type, 'editor') && $galleriesFlag) {
             $galleryMarkup = $this->generateGalleryBlock($postId, $category);
             if ($galleryMarkup !== '') {
@@ -215,6 +217,7 @@ class FillItUpController
         if (is_object_in_taxonomy($type, 'post_tag')) {
             $tags = $this->getRandomTags($category);
             if (!empty($tags)) {
+                $this->ensureTags($tags);
                 wp_set_post_terms($postId, $tags, 'post_tag');
             }
         }
@@ -410,6 +413,8 @@ class FillItUpController
             wp_update_attachment_metadata($attachmentId, $metadata);
         }
 
+        add_post_meta($attachmentId, '_fillitup_generated', '1', true);
+
         return [
             'id' => (int) $attachmentId,
             'url' => $url,
@@ -465,6 +470,7 @@ class FillItUpController
 
             $user = new WP_User($userId);
             $user->set_role($role);
+            update_user_meta($userId, '_fillitup_generated', '1');
 
             // Fetch AI-generated portrait from this-person-does-not-exist.com
             $avatar = $generator->fetchAvatar();
@@ -485,6 +491,7 @@ class FillItUpController
                         if (is_array($meta)) {
                             wp_update_attachment_metadata($attachId, $meta);
                         }
+                        add_post_meta($attachId, '_fillitup_generated', '1', true);
                         update_user_meta($userId, '_fillitup_avatar_id', (int) $attachId);
                         update_user_meta($userId, '_fillitup_avatar_url', $uploadDirectory['url'] . '/' . $filename);
                     }
@@ -510,10 +517,176 @@ class FillItUpController
     private function generateCategories(array &$definitions): void
     {
         foreach ($definitions as $category) {
-            if (!empty($category->name)) {
-                $category->id = wp_create_category((string) $category->name);
+            if (empty($category->name)) {
+                continue;
+            }
+            $name = (string) $category->name;
+            $existing = term_exists($name, 'category');
+            if ($existing) {
+                $category->id = is_array($existing) ? (int) $existing['term_id'] : (int) $existing;
+                continue;
+            }
+            $created = wp_insert_term($name, 'category');
+            if (!is_wp_error($created) && !empty($created['term_id'])) {
+                $termId = (int) $created['term_id'];
+                add_term_meta($termId, '_fillitup_generated', '1', true);
+                $category->id = $termId;
             }
         }
+    }
+
+    /**
+     * @param array<int, string> $tags
+     */
+    private function ensureTags(array $tags): void
+    {
+        foreach ($tags as $tagName) {
+            $tagName = trim((string) $tagName);
+            if ($tagName === '' || term_exists($tagName, 'post_tag')) {
+                continue;
+            }
+            $created = wp_insert_term($tagName, 'post_tag');
+            if (!is_wp_error($created) && !empty($created['term_id'])) {
+                add_term_meta((int) $created['term_id'], '_fillitup_generated', '1', true);
+            }
+        }
+    }
+
+    public function clear(): bool
+    {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => __('Unauthorized.', 'kdk_fill_it_up')], 403);
+        }
+
+        check_ajax_referer('fillitup_ajax_nonce', 'nonce');
+
+        $deletedPosts = 0;
+        $deletedAttachments = 0;
+        $deletedTerms = 0;
+        $deletedUsers = 0;
+
+        // 1. Delete generated attachments (and their physical files)
+        $attachmentIds = get_posts([
+            'post_type' => 'attachment',
+            'post_status' => 'any',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+        ]);
+        foreach ($attachmentIds as $attachmentId) {
+            if (wp_delete_attachment((int) $attachmentId, true)) {
+                $deletedAttachments++;
+            }
+        }
+
+        // 2. Delete generated posts / pages / custom post types
+        $postTypes = get_post_types([], 'names');
+        unset($postTypes['attachment']);
+        $postIds = get_posts([
+            'post_type' => array_values($postTypes),
+            'post_status' => 'any',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+        ]);
+        foreach ($postIds as $postId) {
+            if (wp_delete_post((int) $postId, true)) {
+                $deletedPosts++;
+            }
+        }
+
+        // 3. Delete generated categories & tags
+        $terms = get_terms([
+            'taxonomy' => ['category', 'post_tag'],
+            'hide_empty' => false,
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+        ]);
+        if (is_array($terms)) {
+            foreach ($terms as $term) {
+                if ($term instanceof WP_Term) {
+                    $res = wp_delete_term((int) $term->term_id, $term->taxonomy);
+                    if ($res === true) {
+                        $deletedTerms++;
+                    }
+                }
+            }
+        }
+
+        // 4. Delete generated users (never delete the current user)
+        $currentUserId = get_current_user_id();
+        $userIds = get_users([
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+            'fields' => 'ID',
+        ]);
+        if (!empty($userIds)) {
+            require_once ABSPATH . 'wp-admin/includes/user.php';
+            foreach ($userIds as $userId) {
+                $uid = (int) $userId;
+                if ($uid > 0 && $uid !== $currentUserId && wp_delete_user($uid)) {
+                    $deletedUsers++;
+                }
+            }
+        }
+
+        wp_send_json_success([
+            'deletedPosts' => $deletedPosts,
+            'deletedAttachments' => $deletedAttachments,
+            'deletedTerms' => $deletedTerms,
+            'deletedUsers' => $deletedUsers,
+        ]);
+
+        return true;
+    }
+
+    /**
+     * @return array{posts: int, attachments: int, terms: int, users: int}
+     */
+    public static function getGeneratedCounts(): array
+    {
+        $attachmentIds = get_posts([
+            'post_type' => 'attachment',
+            'post_status' => 'any',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+        ]);
+
+        $postTypes = get_post_types([], 'names');
+        unset($postTypes['attachment']);
+        $postIds = get_posts([
+            'post_type' => array_values($postTypes),
+            'post_status' => 'any',
+            'posts_per_page' => -1,
+            'fields' => 'ids',
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+        ]);
+
+        $terms = get_terms([
+            'taxonomy' => ['category', 'post_tag'],
+            'hide_empty' => false,
+            'fields' => 'ids',
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+        ]);
+
+        $userIds = get_users([
+            'meta_key' => '_fillitup_generated',
+            'meta_value' => '1',
+            'fields' => 'ID',
+        ]);
+
+        return [
+            'posts' => is_array($postIds) ? count($postIds) : 0,
+            'attachments' => is_array($attachmentIds) ? count($attachmentIds) : 0,
+            'terms' => is_array($terms) ? count($terms) : 0,
+            'users' => is_array($userIds) ? count($userIds) : 0,
+        ];
     }
 
     /**

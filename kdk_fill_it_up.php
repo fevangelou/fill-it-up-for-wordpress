@@ -165,6 +165,9 @@ class FillItUp
                 'errorPrefix' => __('Generation failed:', 'kdk_fill_it_up'),
                 'elapsed' => __('Elapsed', 'kdk_fill_it_up'),
                 'remaining' => __('Est. remaining', 'kdk_fill_it_up'),
+                'confirmClear' => __('This will permanently delete all posts, media files, categories, tags, and users created by Fill It Up. Pre-existing site content will not be touched. Continue?', 'kdk_fill_it_up'),
+                'clearing' => __('Clearing generated content...', 'kdk_fill_it_up'),
+                'clearButton' => __('Clear All Generated Content', 'kdk_fill_it_up'),
             ],
         ]);
     }

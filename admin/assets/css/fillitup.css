@@ -262,6 +262,22 @@
     color: var(--fiu-fg);
 }
 
+.fillitup-btn-destructive {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.fillitup-btn-destructive:hover:not(:disabled),
+.fillitup-btn-destructive:focus:not(:disabled) {
+    background: #b91c1c;
+    color: #ffffff;
+}
+
+.fillitup-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 /* Lists & Key-Value */
 .fillitup-feature-list {
     display: flex;
@@ -513,6 +529,17 @@
     margin-top: 16px;
 }
 
+.fillitup-stats-grid-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: 0;
+}
+
+@media (max-width: 720px) {
+    .fillitup-stats-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 .fillitup-stat-box {
     padding: 12px 14px;
     background: var(--fiu-bg);
@@ -603,6 +630,12 @@
     background: var(--fiu-error-bg);
     border: 1px solid var(--fiu-error-border);
     color: var(--fiu-error-fg);
+}
+
+.fillitup-alert-success {
+    background: var(--fiu-success-bg);
+    border: 1px solid #bbf7d0;
+    color: var(--fiu-success-fg);
 }
 
 .fillitup-completed {
