@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Author:            Nuevvo Webware P.C.
  * Author URI:        https://nuevvo.com
  * License:           GNU/GPL https://www.gnu.org/copyleft/gpl.html
- * Text Domain:       kdk_fill_it_up
+ * Text Domain:       fill-it-up
  */
 
 /**
@@ -45,7 +45,7 @@ class FillItUp
 
     public function init(): void
     {
-        load_plugin_textdomain('kdk_fill_it_up', false, dirname(plugin_basename(__FILE__)) . '/languages/');
+        load_plugin_textdomain('fill-it-up', false, dirname(plugin_basename(__FILE__)) . '/languages/');
     }
 
     public function adminMenu(): void
@@ -56,8 +56,8 @@ class FillItUp
             : 'dashicons-database-add';
 
         add_menu_page(
-            __('Fill It Up', 'kdk_fill_it_up'),
-            __('Fill It Up', 'kdk_fill_it_up'),
+            __('Fill It Up', 'fill-it-up'),
+            __('Fill It Up', 'fill-it-up'),
             'manage_options',
             'fillitup',
             [$this, 'renderDashboard'],
@@ -66,8 +66,8 @@ class FillItUp
 
         add_submenu_page(
             'fillitup',
-            __('Dashboard', 'kdk_fill_it_up'),
-            __('Dashboard', 'kdk_fill_it_up'),
+            __('Dashboard', 'fill-it-up'),
+            __('Dashboard', 'fill-it-up'),
             'manage_options',
             'fillitup',
             [$this, 'renderDashboard']
@@ -75,8 +75,8 @@ class FillItUp
 
         add_submenu_page(
             'fillitup',
-            __('Generator', 'kdk_fill_it_up'),
-            __('Generator', 'kdk_fill_it_up'),
+            __('Generator', 'fill-it-up'),
+            __('Generator', 'fill-it-up'),
             'manage_options',
             'fillitup-generator',
             [$this, 'renderGenerator']
@@ -84,8 +84,8 @@ class FillItUp
 
         add_submenu_page(
             'fillitup',
-            __('Settings', 'kdk_fill_it_up'),
-            __('Settings', 'kdk_fill_it_up'),
+            __('Settings', 'fill-it-up'),
+            __('Settings', 'fill-it-up'),
             'manage_options',
             'fillitup-settings',
             [$this, 'renderSettings']
@@ -156,18 +156,18 @@ class FillItUp
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('fillitup_ajax_nonce'),
             'strings' => [
-                'invalidTotal' => __('Please enter at least 1 item to generate.', 'kdk_fill_it_up'),
-                'leaveWarning' => __('Content generation is still in progress. Are you sure you want to leave?', 'kdk_fill_it_up'),
-                'loadingDefinitions' => __('Preparing sample data definitions...', 'kdk_fill_it_up'),
-                'generatingItem' => __('Generating item %1$d of %2$d...', 'kdk_fill_it_up'),
-                'generatingUsers' => __('Creating categories & random users...', 'kdk_fill_it_up'),
-                'completed' => __('All %d items generated successfully.', 'kdk_fill_it_up'),
-                'errorPrefix' => __('Generation failed:', 'kdk_fill_it_up'),
-                'elapsed' => __('Elapsed', 'kdk_fill_it_up'),
-                'remaining' => __('Est. remaining', 'kdk_fill_it_up'),
-                'confirmClear' => __('This will permanently delete all posts, media files, categories, tags, and users created by Fill It Up. Pre-existing site content will not be touched. Continue?', 'kdk_fill_it_up'),
-                'clearing' => __('Clearing generated content...', 'kdk_fill_it_up'),
-                'clearButton' => __('Clear All Generated Content', 'kdk_fill_it_up'),
+                'invalidTotal' => __('Please enter at least 1 item to generate.', 'fill-it-up'),
+                'leaveWarning' => __('Content generation is still in progress. Are you sure you want to leave?', 'fill-it-up'),
+                'loadingDefinitions' => __('Preparing sample data definitions...', 'fill-it-up'),
+                'generatingItem' => __('Generating item %1$d of %2$d...', 'fill-it-up'),
+                'generatingUsers' => __('Creating categories & random users...', 'fill-it-up'),
+                'completed' => __('All %d items generated successfully.', 'fill-it-up'),
+                'errorPrefix' => __('Generation failed:', 'fill-it-up'),
+                'elapsed' => __('Elapsed', 'fill-it-up'),
+                'remaining' => __('Est. remaining', 'fill-it-up'),
+                'confirmClear' => __('This will permanently delete all posts, media files, categories, tags, and users created by Fill It Up. Pre-existing site content will not be touched. Continue?', 'fill-it-up'),
+                'clearing' => __('Clearing generated content...', 'fill-it-up'),
+                'clearButton' => __('Clear All Generated Content', 'fill-it-up'),
             ],
         ]);
     }
@@ -218,7 +218,7 @@ class FillItUp
     private function dispatch(string $task, ?string $defaultView = null): void
     {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'kdk_fill_it_up'), 403);
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'fill-it-up'), 403);
         }
 
         require_once FILLITUP_DIR . 'admin/controller.php';
