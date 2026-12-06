@@ -61,7 +61,7 @@ class FillItUpController
     public function definitions(): bool
     {
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(['message' => __('Unauthorized.', 'fill-it-up')], 403);
+            wp_send_json_error(['message' => fillitup_t('unauthorized')], 403);
         }
 
         check_ajax_referer('fillitup_ajax_nonce', 'nonce');
@@ -77,13 +77,13 @@ class FillItUpController
 
         $localFile = FILLITUP_DIR . 'sample-data/definitions.json';
         if (!file_exists($localFile)) {
-            wp_send_json_error(['message' => __('Bundled sample definitions file not found.', 'fill-it-up')], 500);
+            wp_send_json_error(['message' => fillitup_t('err_bundled_missing')], 500);
         }
 
         $raw = file_get_contents($localFile);
         $definitions = json_decode((string) $raw);
         if (!is_array($definitions) || count($definitions) === 0) {
-            wp_send_json_error(['message' => __('Invalid bundled definitions file.', 'fill-it-up')], 500);
+            wp_send_json_error(['message' => fillitup_t('err_bundled_invalid')], 500);
         }
 
         foreach ($definitions as $entry) {
@@ -100,7 +100,7 @@ class FillItUpController
     public function generate(): bool
     {
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(['message' => __('Unauthorized.', 'fill-it-up')], 403);
+            wp_send_json_error(['message' => fillitup_t('unauthorized')], 403);
         }
 
         check_ajax_referer('fillitup_ajax_nonce', 'nonce');
@@ -109,12 +109,12 @@ class FillItUpController
         $definitions = json_decode((string) $rawDefinitions);
 
         if (!is_array($definitions) || count($definitions) === 0) {
-            wp_send_json_error(['message' => __('Invalid data definitions.', 'fill-it-up')], 409);
+            wp_send_json_error(['message' => fillitup_t('err_invalid_definitions')], 409);
         }
 
         $type = isset($_POST['type']) ? sanitize_key(wp_unslash($_POST['type'])) : 'post';
         if (!post_type_exists($type)) {
-            wp_send_json_error(['message' => __('Invalid post type.', 'fill-it-up')], 409);
+            wp_send_json_error(['message' => fillitup_t('err_invalid_post_type')], 409);
         }
 
         $imagesFlag = !empty($_POST['images']);
@@ -129,7 +129,7 @@ class FillItUpController
         $role = isset($_POST['role']) ? sanitize_key(wp_unslash($_POST['role'])) : 'editor';
 
         if ($total < 1 || $offset < 1) {
-            wp_send_json_error(['message' => __('Invalid total or offset.', 'fill-it-up')], 409);
+            wp_send_json_error(['message' => fillitup_t('err_invalid_total_offset')], 409);
         }
 
         require_once FILLITUP_DIR . 'admin/lib/Generator.php';
@@ -171,14 +171,14 @@ class FillItUpController
             if ($videosFlag) {
                 $mediaUrl = $this->getRandomMedia($category);
                 if ($mediaUrl !== '') {
-                    $content .= '<h3>' . esc_html__('Video', 'fill-it-up') . '</h3>' . "\n\n" . $mediaUrl . "\n\n";
+                    $content .= '<h3>' . esc_html(fillitup_t('section_video')) . '</h3>' . "\n\n" . $mediaUrl . "\n\n";
                 }
             }
 
             if ($socialFlag) {
                 $socialUrls = $this->getRandomSocialEmbeds();
                 if (!empty($socialUrls)) {
-                    $content .= '<h3>' . esc_html__('Social', 'fill-it-up') . '</h3>' . "\n\n" . implode("\n\n", $socialUrls) . "\n\n";
+                    $content .= '<h3>' . esc_html(fillitup_t('section_social')) . '</h3>' . "\n\n" . implode("\n\n", $socialUrls) . "\n\n";
                 }
             }
 
@@ -202,7 +202,7 @@ class FillItUpController
         if (post_type_supports($type, 'editor') && $galleriesFlag) {
             $galleryMarkup = $this->generateGalleryBlock($postId, $category);
             if ($galleryMarkup !== '') {
-                $updatedContent = ($row['post_content'] ?? '') . '<h3>' . esc_html__('Image Gallery', 'fill-it-up') . '</h3>' . "\n\n" . $galleryMarkup . "\n\n";
+                $updatedContent = ($row['post_content'] ?? '') . '<h3>' . esc_html(fillitup_t('section_gallery')) . '</h3>' . "\n\n" . $galleryMarkup . "\n\n";
                 wp_update_post([
                     'ID' => $postId,
                     'post_content' => $updatedContent,
@@ -252,25 +252,20 @@ class FillItUpController
         $url = trim((string) get_option('definitionsUrl', ''));
         if ($url === '') {
             wp_send_json_error([
-                'message' => __('Make sure a data definitions URL has been set in Settings.', 'fill-it-up'),
+                'message' => fillitup_t('err_missing_definitions_url'),
             ], 409);
         }
 
         $response = wp_remote_get($url, ['timeout' => 30]);
         if (is_wp_error($response)) {
             wp_send_json_error([
-                'message' => sprintf(
-                    /* translators: 1: URL, 2: error message */
-                    __('Could not fetch definitions file (%1$s): %2$s', 'fill-it-up'),
-                    $url,
-                    $response->get_error_message()
-                ),
+                'message' => fillitup_t('err_fetch_definitions', $url, $response->get_error_message()),
             ], 500);
         }
 
         $json = json_decode(wp_remote_retrieve_body($response));
         if (!is_array($json) || count($json) === 0) {
-            wp_send_json_error(['message' => __('Invalid JSON in remote definitions file.', 'fill-it-up')], 409);
+            wp_send_json_error(['message' => fillitup_t('err_invalid_remote_json')], 409);
         }
 
         WP_Filesystem();
@@ -288,11 +283,7 @@ class FillItUpController
             $archive = wp_remote_get($archiveUrl, ['timeout' => 30]);
             if (is_wp_error($archive)) {
                 wp_send_json_error([
-                    'message' => sprintf(
-                        __('Could not fetch archive of images (%1$s): %2$s', 'fill-it-up'),
-                        $archiveUrl,
-                        $archive->get_error_message()
-                    ),
+                    'message' => fillitup_t('err_fetch_archive', $archiveUrl, $archive->get_error_message()),
                 ], 500);
             }
 
@@ -304,7 +295,7 @@ class FillItUpController
             $target = $uploadDirectory['path'] . DIRECTORY_SEPARATOR . $folder;
             if (!wp_mkdir_p($target)) {
                 $wp_filesystem->delete($zipPath);
-                wp_send_json_error(['message' => __('Could not create the required upload directories.', 'fill-it-up')], 500);
+                wp_send_json_error(['message' => fillitup_t('err_create_upload_dir')], 500);
             }
 
             $result = unzip_file($zipPath, $target);
@@ -555,7 +546,7 @@ class FillItUpController
     public function clear(): bool
     {
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(['message' => __('Unauthorized.', 'fill-it-up')], 403);
+            wp_send_json_error(['message' => fillitup_t('unauthorized')], 403);
         }
 
         check_ajax_referer('fillitup_ajax_nonce', 'nonce');

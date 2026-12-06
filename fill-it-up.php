@@ -31,8 +31,23 @@ define('FILLITUP_VERSION', '2.0.0');
 define('FILLITUP_DIR', plugin_dir_path(__FILE__));
 define('FILLITUP_URL', plugin_dir_url(__FILE__));
 
+/**
+ * Translate a Fill It Up language key using languages/<locale>.php (fallback to en.php).
+ *
+ * @param string $key
+ * @param mixed  ...$args
+ */
+function fillitup_t(string $key, ...$args): string
+{
+    $text = FillItUp::translate($key);
+
+    return !empty($args) ? vsprintf($text, $args) : $text;
+}
+
 class FillItUp
 {
+    /** @var array<string, string>|null */
+    private static ?array $strings = null;
     public function __construct()
     {
         add_action('init', [$this, 'init']);
@@ -45,7 +60,42 @@ class FillItUp
 
     public function init(): void
     {
-        load_plugin_textdomain('fill-it-up', false, dirname(plugin_basename(__FILE__)) . '/languages/');
+        self::loadLanguageStrings();
+    }
+
+    public static function translate(string $key): string
+    {
+        if (self::$strings === null) {
+            self::loadLanguageStrings();
+        }
+
+        return self::$strings[$key] ?? $key;
+    }
+
+    private static function loadLanguageStrings(): void
+    {
+        $baseFile = FILLITUP_DIR . 'languages/en.php';
+        $strings = file_exists($baseFile) ? (array) require $baseFile : [];
+
+        $locale = function_exists('determine_locale') ? determine_locale() : get_locale();
+        $shortLocale = substr((string) $locale, 0, 2);
+
+        $candidates = [
+            FILLITUP_DIR . 'languages/' . sanitize_file_name((string) $locale) . '.php',
+            FILLITUP_DIR . 'languages/' . sanitize_file_name($shortLocale) . '.php',
+        ];
+
+        foreach ($candidates as $file) {
+            if ($file !== $baseFile && file_exists($file)) {
+                $localized = require $file;
+                if (is_array($localized)) {
+                    $strings = array_merge($strings, $localized);
+                }
+                break;
+            }
+        }
+
+        self::$strings = $strings;
     }
 
     public function adminMenu(): void
@@ -56,8 +106,8 @@ class FillItUp
             : 'dashicons-database-add';
 
         add_menu_page(
-            __('Fill It Up', 'fill-it-up'),
-            __('Fill It Up', 'fill-it-up'),
+            fillitup_t('plugin_name'),
+            fillitup_t('plugin_name'),
             'manage_options',
             'fillitup',
             [$this, 'renderDashboard'],
@@ -66,8 +116,8 @@ class FillItUp
 
         add_submenu_page(
             'fillitup',
-            __('Dashboard', 'fill-it-up'),
-            __('Dashboard', 'fill-it-up'),
+            fillitup_t('nav_dashboard'),
+            fillitup_t('nav_dashboard'),
             'manage_options',
             'fillitup',
             [$this, 'renderDashboard']
@@ -75,8 +125,8 @@ class FillItUp
 
         add_submenu_page(
             'fillitup',
-            __('Generator', 'fill-it-up'),
-            __('Generator', 'fill-it-up'),
+            fillitup_t('nav_generator'),
+            fillitup_t('nav_generator'),
             'manage_options',
             'fillitup-generator',
             [$this, 'renderGenerator']
@@ -84,8 +134,8 @@ class FillItUp
 
         add_submenu_page(
             'fillitup',
-            __('Settings', 'fill-it-up'),
-            __('Settings', 'fill-it-up'),
+            fillitup_t('nav_settings'),
+            fillitup_t('nav_settings'),
             'manage_options',
             'fillitup-settings',
             [$this, 'renderSettings']
@@ -156,18 +206,18 @@ class FillItUp
             'ajaxUrl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('fillitup_ajax_nonce'),
             'strings' => [
-                'invalidTotal' => __('Please enter at least 1 item to generate.', 'fill-it-up'),
-                'leaveWarning' => __('Content generation is still in progress. Are you sure you want to leave?', 'fill-it-up'),
-                'loadingDefinitions' => __('Preparing sample data definitions...', 'fill-it-up'),
-                'generatingItem' => __('Generating item %1$d of %2$d...', 'fill-it-up'),
-                'generatingUsers' => __('Creating categories & random users...', 'fill-it-up'),
-                'completed' => __('All %d items generated successfully.', 'fill-it-up'),
-                'errorPrefix' => __('Generation failed:', 'fill-it-up'),
-                'elapsed' => __('Elapsed', 'fill-it-up'),
-                'remaining' => __('Est. remaining', 'fill-it-up'),
-                'confirmClear' => __('This will permanently delete all posts, media files, categories, tags, and users created by Fill It Up. Pre-existing site content will not be touched. Continue?', 'fill-it-up'),
-                'clearing' => __('Clearing generated content...', 'fill-it-up'),
-                'clearButton' => __('Clear All Generated Content', 'fill-it-up'),
+                'invalidTotal' => fillitup_t('js_invalid_total'),
+                'leaveWarning' => fillitup_t('js_leave_warning'),
+                'loadingDefinitions' => fillitup_t('js_loading_definitions'),
+                'generatingItem' => fillitup_t('js_generating_item'),
+                'generatingUsers' => fillitup_t('js_generating_users'),
+                'completed' => fillitup_t('js_completed'),
+                'errorPrefix' => fillitup_t('js_error_prefix'),
+                'elapsed' => fillitup_t('progress_elapsed'),
+                'remaining' => fillitup_t('progress_remaining'),
+                'confirmClear' => fillitup_t('cleanup_confirm'),
+                'clearing' => fillitup_t('cleanup_clearing'),
+                'clearButton' => fillitup_t('cleanup_button'),
             ],
         ]);
     }
@@ -218,7 +268,7 @@ class FillItUp
     private function dispatch(string $task, ?string $defaultView = null): void
     {
         if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'fill-it-up'), 403);
+            wp_die(esc_html(fillitup_t('insufficient_permissions')), 403);
         }
 
         require_once FILLITUP_DIR . 'admin/controller.php';

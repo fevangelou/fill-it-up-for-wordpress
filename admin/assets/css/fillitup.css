@@ -85,7 +85,8 @@
     gap: 8px;
 }
 
-.fillitup-title-row h1 {
+.fillitup-title-row h1,
+.fillitup-title-row .fillitup-title {
     margin: 0;
     padding: 0;
     font-size: 18px;
@@ -624,6 +625,11 @@
     padding: 12px 14px;
     border-radius: var(--fiu-radius-sm);
     font-size: 13px;
+    font-weight: 500;
+}
+
+.fillitup-shell > .fillitup-alert {
+    margin-top: 0;
 }
 
 .fillitup-alert-error {
