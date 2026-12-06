@@ -256,10 +256,15 @@ class FillItUpController
             ], 409);
         }
 
-        $response = wp_remote_get($url, ['timeout' => 30]);
+        $response = wp_safe_remote_get($url, ['timeout' => 30]);
         if (is_wp_error($response)) {
             wp_send_json_error([
                 'message' => fillitup_t('err_fetch_definitions', $url, $response->get_error_message()),
+            ], 500);
+        }
+        if (wp_remote_retrieve_response_code($response) !== 200) {
+            wp_send_json_error([
+                'message' => fillitup_t('err_fetch_definitions', $url, 'HTTP ' . wp_remote_retrieve_response_code($response)),
             ], 500);
         }
 
@@ -280,14 +285,20 @@ class FillItUpController
             }
 
             $archiveUrl = $entry->images;
-            $archive = wp_remote_get($archiveUrl, ['timeout' => 30]);
+            $archive = wp_safe_remote_get($archiveUrl, ['timeout' => 30]);
             if (is_wp_error($archive)) {
                 wp_send_json_error([
                     'message' => fillitup_t('err_fetch_archive', $archiveUrl, $archive->get_error_message()),
                 ], 500);
             }
+            if (wp_remote_retrieve_response_code($archive) !== 200) {
+                wp_send_json_error([
+                    'message' => fillitup_t('err_fetch_archive', $archiveUrl, 'HTTP ' . wp_remote_retrieve_response_code($archive)),
+                ], 500);
+            }
 
-            $archiveFileName = wp_unique_filename($uploadDirectory['path'], basename($archiveUrl));
+            $archiveUrlPath = (string) parse_url($archiveUrl, PHP_URL_PATH);
+            $archiveFileName = wp_unique_filename($uploadDirectory['path'], sanitize_file_name(basename($archiveUrlPath !== '' ? $archiveUrlPath : 'archive.zip')));
             $zipPath = $uploadDirectory['path'] . '/' . $archiveFileName;
             file_put_contents($zipPath, wp_remote_retrieve_body($archive));
 
@@ -421,14 +432,24 @@ class FillItUpController
         $uploadDirectory = wp_upload_dir();
 
         if ($sourceMode === 'bundled') {
+            $baseDir = realpath(FILLITUP_DIR . 'sample-data/images');
             $relDir = isset($category->images) ? ltrim((string) $category->images, '/') : '';
-            $images = glob(FILLITUP_DIR . $relDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
+            $resolvedDir = realpath(FILLITUP_DIR . $relDir);
+            if ($baseDir === false || $resolvedDir === false || strpos($resolvedDir, $baseDir . DIRECTORY_SEPARATOR) !== 0) {
+                return [];
+            }
+            $images = glob($resolvedDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
             return is_array($images) ? $images : [];
         }
 
         if ($sourceMode === 'custom_url') {
+            $baseDir = realpath($uploadDirectory['basedir']);
             $relFolder = isset($category->images) ? (string) $category->images : '';
-            $images = glob($uploadDirectory['basedir'] . $relFolder . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
+            $resolvedDir = realpath($uploadDirectory['basedir'] . $relFolder);
+            if ($baseDir === false || $resolvedDir === false || strpos($resolvedDir, $baseDir . DIRECTORY_SEPARATOR) !== 0) {
+                return [];
+            }
+            $images = glob($resolvedDir . '/*.{webp,WEBP,jpg,jpeg,JPG,JPEG,png,PNG}', GLOB_BRACE);
             return is_array($images) ? $images : [];
         }
 
@@ -792,10 +813,15 @@ class FillItUpController
         global $wp_filesystem;
 
         $uploadDirectory = wp_upload_dir();
+        $baseDir = realpath($uploadDirectory['basedir']);
+        if ($baseDir === false) {
+            return;
+        }
+
         foreach ($definitions as $definition) {
             if (!empty($definition->isTempDir) && !empty($definition->images)) {
-                $target = $uploadDirectory['basedir'] . $definition->images;
-                if (is_dir($target)) {
+                $target = realpath($uploadDirectory['basedir'] . $definition->images);
+                if ($target !== false && strpos($target, $baseDir . DIRECTORY_SEPARATOR) === 0 && is_dir($target)) {
                     $wp_filesystem->delete($target, true);
                 }
             }
